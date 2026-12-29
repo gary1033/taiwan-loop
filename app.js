@@ -1,4 +1,4 @@
-import {dishPicker,mealField,menuDetail,restNote} from './food-ui.js'
+import {dishPicker,openDishes,mealField,menuDetail,restNote} from './food-ui.js'
 import {calendarFields,scheduleFooter,bindSchedule} from './schedule.js'
 import {durationText,rangeText,mealLabels,setMeal,removeMeal,maxVisits,maxDays,weeklyRest} from './calendar.js'
 import {Atlas} from './atlas.js'
@@ -648,7 +648,7 @@ function editor(){
   select(-1)
 }
 function openLocal(id){
-  if(id&&!store.load(id)){notify('找不到這份本機專案。');projects.refresh();return}
+  if(id&&!store.load(id)){library();notify('找不到這份本機專案。');return}
   modal.close()
   cloud.detach()
   localId=id
@@ -805,7 +805,11 @@ function handle(action,el){
     case 'nights':nightList();break
     case 'bed-info':showPoint(i,id);break
     case 'anchor':changeOptions({scope:id,town:'',q:'',saved:false});break
-    case 'dish':changeOptions({dish:view.dish===el.dataset.dish?'':el.dataset.dish});break
+    case 'all-dishes':openDishes(search(directory,days[active],{...view,dish:''},favorites),view.dish,popup);break
+    case 'dish':
+      if(modal.open)modal.close()
+      changeOptions({dish:view.dish===el.dataset.dish?'':el.dataset.dish})
+      break
     case 'saved':changeOptions({saved:!view.saved,scope:'route',town:'',filter:'',features:[],q:''});break
     case 'reset':explore(view.type);break
     case 'all':changeOptions({saved:false,scope:'all',town:'',filter:'',features:[],q:''});break
@@ -853,6 +857,7 @@ function handle(action,el){
       <p>2026 年交通部觀光署${link('https://data.gov.tw/dataset/7777','景點資料庫')}、${link('https://data.gov.tw/dataset/7780','旅館民宿中文資料')}和${link('https://data.gov.tw/dataset/73280','英文資料')}、國營臺灣鐵路股份有限公司${link('https://data.gov.tw/dataset/33425','台鐵車站基本資料集')}，依${link('https://data.gov.tw/license','政府資料開放授權條款第 1 版')}篩選整理。</p>
       <p>2026 年 12 月整理台灣本島 ${directory.records.sights.length.toLocaleString('en-US')} 個景點與車站、${directory.records.stays.length} 間旅宿候選。部分旅宿座標另核對${link('https://data.taipei/dataset/detail?id=b7c8e724-1e98-45ee-a0bd-f3840623ed97','臺北市門牌資料')}及${link('https://newtaipei.travel/zh-tw/accommodation/detail/302717','新北市觀光旅遊網')}。</p>
       <p>本島餐飲以交通部觀光署${link('https://data.gov.tw/dataset/7779','餐飲資料庫')}（2026 年 12 月，政府資料開放授權條款第 1 版）及 © OpenStreetMap contributors 店家點位（ODbL）整理，共 ${directory.records.foods.length.toLocaleString('en-US')} 個地點。地方特色與菜名依公開介紹和店名整理，未涵蓋所有店家。餐別供自行安排，請另查公休與供餐時間。</p>
+      <p>部分餐飲參考${link('https://ezgo.ardswc.gov.tw/zh-tw/','農業易遊網')}、地方政府與店家資料。位置另依${link('https://data.gov.tw/dataset/170847','屏東縣')}、${link('https://data.gov.tw/dataset/175221','花蓮縣')}與${link('https://data.gov.tw/dataset/177859','高雄市')}門牌開放資料核對。請以現場入口與預約資訊為準。</p>
       <p>青旅依名稱、簡介或房型篩選，分類由本站整理，未涵蓋所有青旅。設施以登錄為準，未列出不代表沒有。床位、房價及開放時間請另向業者確認。</p>
       <p>收藏、住宿金額及訂房註記只存在目前瀏覽器。切換街道圖時才會向 OpenStreetMap 載入當下地區的圖磚。</p>
       ${link('https://github.com/gary1033/taiwan-loop#景點照片','景點照片作者與授權 ↗')}${link('https://github.com/gary1033/taiwan-loop','網站原始碼與估算方式 ↗')}
@@ -861,13 +866,13 @@ function handle(action,el){
 }
 async function start(){
   document.querySelectorAll('[data-icon]').forEach(el=>el.outerHTML=icon(el.dataset.icon,20))
-  const data=await Promise.all(['spots','roads','stations','catalog','hostels','extra','food','food-osm'].map(async name=>{
+  const data=await Promise.all(['spots','roads','stations','catalog','hostels','extra','food','food-osm','places-osm'].map(async name=>{
     const res=await fetch('assets/'+name+'.json')
     if(!res.ok)throw Error(name)
     return res.json()
   }))
-  const [spots,roads,stations,catalog,hostels,extra,food,supplement]=data
-  setup(spots,roads,stations,catalog,hostels,extra,[...food,...supplement])
+  const [spots,roads,stations,catalog,hostels,extra,food,supplement,more]=data
+  setup(spots,roads,stations,catalog,hostels,extra,[...food,...supplement],more)
   directory=buildIndex()
   loadTrip()
   atlas=new Atlas(i=>select(i),showPoint,notify,chooseCity)
@@ -886,7 +891,13 @@ async function start(){
     },
     restoreLocal:()=>{if(store.load(localId))openLocal(localId);else library()}
   })
-  projects=mountProjects({cloud,store,popup,modal,notify,enter:openLocal,settings:()=>settings(false,'',true)})
+  projects=mountProjects({cloud,store,popup,modal,notify,enter:openLocal,settings:()=>settings(false,'',true),
+    onRemoved:id=>{
+      if(!shared&&!cloud.active&&localId===id&&!store.load(id)){
+        library()
+        notify('這份本機專案已在另一個分頁刪除。')
+      }
+    }})
   function route(){
     if(location.hash.startsWith('#join=')){
       libraryForInvite()

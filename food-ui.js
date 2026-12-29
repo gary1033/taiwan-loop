@@ -1,6 +1,7 @@
 import {mealLabels,weeklyRest} from './calendar.js'
 import {esc,icon,link,dateText} from './ui.js'
 import {get} from './planner.js'
+import {taste} from './discover.js'
 
 // Choose from the dishes actually present in this result set. The order is
 // editorial, so a frequent category like coffee won't drown out local snacks.
@@ -42,7 +43,30 @@ export function dishPicker(rows,view,day){
   if(view.dish)choices.add(view.dish)
   for(let i=0;i<10;i++)for(const group of groups)if(group[i]&&choices.size<9)choices.add(group[i])
   if(!choices.size)return ''
-  return `<div class="dish-picker" aria-label="按餐點篩選">${[...choices].map(d=>`<button type="button" data-action="dish" data-dish="${esc(d)}" aria-pressed="${view.dish===d}">${esc(d)}${view.dish===d?icon('x',13):''}</button>`).join('')}</div>`
+  const total=new Set(groups.flat()).size
+  return `<div class="dish-picker" aria-label="按餐點篩選">${[...choices].map(d=>`<button type="button" data-action="dish" data-dish="${esc(d)}" aria-pressed="${view.dish===d}">${esc(d)}${view.dish===d?icon('x',13):''}</button>`).join('')}</div>
+    ${total>3?`<button data-action="all-dishes" aria-haspopup="dialog" class="more-dishes">${icon('list-plus',17)}全部菜色</button>`:''}`
+}
+
+export function openDishes(rows,selected,popup){
+  const counts=new Map()
+  for(const {row:{p}} of rows)for(const dish of p.dishes)counts.set(dish,(counts.get(dish)??0)+1)
+  const choices=[...counts].sort(([a,x],[b,y])=>y-x||a.localeCompare(b,'zh-TW'))
+  popup('按菜色找店家',`
+    <p>目前範圍有 ${choices.length} 種菜色與餐飲類別。數字是符合條件的地點數。</p>
+    <label class="search-bar">${icon('search',18)}<input type="search" id="dish-search" aria-label="搜尋菜色" autocomplete="off" placeholder="輸入菜名，例如豆花、米苔目"></label>
+    <div id="dish-results"></div>`,'dish-modal')
+  const input=document.getElementById('dish-search')
+  const list=document.getElementById('dish-results')
+  function render(){
+    const term=taste(input.value)
+    list.innerHTML=choices.filter(([name])=>taste(name).includes(term)).map(([name,n])=>
+      `<button data-action="dish" data-dish="${esc(name)}" aria-pressed="${selected===name}">${esc(name)}<small>${n}</small></button>`
+    ).join('')||'<p role="status">這個範圍沒有符合的菜色，試試其他關鍵字。</p>'
+    list.scrollTop=0
+  }
+  input.oninput=render
+  render()
 }
 
 export function mealField(id,value=0,inPlan=false){
@@ -59,15 +83,16 @@ export const restNote=(p,date)=>weeklyRest(p,date)
 export function foodInfo(p,item,selected,view,date){
   const osm=/^[nw]\d+$/.test(p.menu)
   const tags=item.tags.filter(t=>t!=='在地餐飲')
-  const source=osm?'https://www.openstreetmap.org/'+(p.menu[0]==='n'?'node/':'way/')+p.menu.slice(1):
+  const source=p.source?p.source:osm?'https://www.openstreetmap.org/'+(p.menu[0]==='n'?'node/':'way/')+p.menu.slice(1):
     'https://media.taiwan.net.tw/zh-tw/portal/travel/details/restaurant_'+p.menu
   return `<div class="food-feature">${icon('utensils',19)}<strong>${p.dishes.map(esc).join('、')}</strong></div>
     <div class="tag-list">${tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>
     ${restNote(p,date)}
     ${view&&!selected?mealField(p.id):''}
-    ${osm?'<p class="note">位置來自 OpenStreetMap。請開啟地圖確認地址、營業時間和當日菜單。</p>':
+    ${p.source?`<dl class="place-info"><dt>位置</dt><dd>${esc(p.area+p.street)}</dd></dl><p class="note">${esc(p.note)}</p>`:
+    osm?'<p class="note">位置來自 OpenStreetMap。請開啟地圖確認地址、營業時間和當日菜單。</p>':
       '<div id="menu-detail" aria-live="polite">正在讀取店家資料…</div>'}
-    ${link(source,(osm?'查看地圖資料':'查看觀光署資料')+' '+icon('external-link',15),'source-link')}`
+    ${link(source,(p.source?'查看地點資料':osm?'查看地圖資料':'查看觀光署資料')+' '+icon('external-link',15),'source-link')}`
 }
 const menus=new Map()
 export function openingHours(hours,date){

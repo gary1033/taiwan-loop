@@ -69,7 +69,7 @@ function locationName(area){
   if(town.length>=2&&town.length<=3&&(area[2]==='縣'||area.startsWith('新北市')))return town
   return area.slice(0,2)
 }
-export function setup(spots, roads, rail, catalog, hostels={items:[]},extra=[],food=[]) {
+export function setup(spots, roads, rail, catalog, hostels={items:[]},extra=[],food=[],more={}) {
   points.clear()
   outings.clear()
   nightCosts.clear()
@@ -111,10 +111,17 @@ export function setup(spots, roads, rail, catalog, hostels={items:[]},extra=[],f
     const city=locationName(h.county+h.town)
     add(h.id,{...h,city,area:h.county+h.town,hostel:true})
   }
-  for(const p of extra)add(p.id,{...p,city:locationName(p.area)})
-  for(const [key,name,area,lon,lat,dishes,tags,featured,rest=''] of food){
-    add('f'+key,{name,area,city:locationName(area),lon,lat,dishes,tags,featured,rest,food:true,menu:key})
+  for(const p of extra)if(!p.food)add(p.id,{...p,city:locationName(p.area)})
+  for(const [key,name,area,lon,lat,theme] of more.sights??[]){
+    const source='https://www.openstreetmap.org/'+(key[0]==='n'?'node/':'way/')+key.slice(1)
+    add('x'+key,{name,area,city:locationName(area),lon,lat,theme,source})
   }
+  for(const [key,name,area,lon,lat,dishes,tags,featured,rest=''] of food.concat(more.foods??[])){
+    // Retain the published offshore ID for old files, outside mainland searches.
+    const unlisted=area.startsWith('台東縣蘭嶼鄉')
+    add('f'+key,{name,area,city:locationName(area),lon,lat,dishes,tags,featured,rest,food:true,menu:key,unlisted})
+  }
+  for(const p of extra)if(p.food)add(p.id,{...p,city:locationName(p.area)})
 }
 export const cityPoint = (i,rail) => {
   if(rail) return [1,16].includes(i)?'c'+i:'r'+railCity[i]

@@ -48,7 +48,18 @@ export async function change(store,uid,body,now=Date.now()){
   const belongs=owner||group.people.some(p=>p.uid===uid)
   if(!belongs&&op!=='join')fail()
   if(!owner&&!['join','leave','remember','write'].includes(op))fail()
+  if(op==='leave'&&body.account!==undefined&&body.account!==uid)fail()
 
+  if(op==='delete'){
+    // Recheck the version the owner saw, including on transaction retries.
+    // A collaborator's intervening edit must require a new confirmation.
+    const head=await store.get('trips',id)
+    if(!head||head.owner!==uid)fail()
+    if(head.rev!==body.rev)fail('project-changed')
+    await store.drop(id,['trips','access'])
+    for(const member of [uid,...group.people.map(p=>p.uid)])await mark(store,member,id,true)
+    return {deleted:id}
+  }
   if(op==='remember'){
     await mark(store,uid,id)
     return {}

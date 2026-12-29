@@ -80,6 +80,9 @@ SKIP=re.compile('暫停營業|歇業|搬遷中|永久停業|尚未開放|結束�
 NONFOOD=re.compile(r'工業\(股\)|木工坊|社區發展協會|飲料博物館|遊客中心|派克.*雞排|[0-9]派克|露營區|文化體驗園區|高爾夫|口罩|襪|文具|香皂|肥皂|手工皂|民宿|自行車|精油|玩具|香水|陶藝|紫砂壺|香包|文創商品|茶器|禮品店|帆布|美妝|工藝|體驗營|木雕|竹編|毛巾|足浴|溫泉會館|旅行社|旅遊服務中心|紀念品|手提袋|手工包|按摩|女裝|製鞋|皮件|珠寶|夜市$|觀光漁市$|商圈$|老街$')
 # Prefer the newer record of Gongzheng Baozi on Ren'ai St to the older address.
 OLD={'376550000a_001342'}
+# Dishes stated in the Tourism Administration descriptions but absent from
+# the general vocabulary. Do not add regional dishes based on location alone.
+DETAIL_TERMS={'376500000a_000029':['田鼠料理'], '376500000a_000030':['黑麥汁','氣泡飲']}
 def government(doc,area_at,output):
     candidates=[]
     for r in doc['Restaurants']:
@@ -93,7 +96,7 @@ def government(doc,area_at,output):
         if ident in OLD or SKIP.search(name) or NONFOOD.search(name) or '暫停營業整頓' in r['Description']:continue
         if not addr.get('StreetAddress') or area_at(shp.Point(lon,lat))!=area:continue
         detail=clean_detail(r)
-        more=['珍珠奶茶'] if name.startswith('春水堂-') else ['奮起湖便當'] if name=='奮起湖大飯店' else []
+        more=['珍珠奶茶'] if name.startswith('春水堂-') else ['奮起湖便當'] if name=='奮起湖大飯店' else DETAIL_TERMS.get(ident,[])
         dishes,tags,special=describe(name,county,clean(r['Description']),r['CuisineClasses'],more)
         if not dishes:continue
         if re.search('機器人|文物館|創布|床墊|醫療|高爾夫|購物中心|休閒飯店|觀光工廠|故事館|有限公司|度假村|休閒農場|遊樂區|酒莊|休閒園區',name) and not any(d in name for d in dishes):continue

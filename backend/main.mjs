@@ -15,6 +15,12 @@ function storage(tables,transactionId){
   }
   return {
     create:send('createRow'),update:send('updateRow'),put:send('upsertRow'),
+    // Stage both rows together. The SDK gets a transaction receipt instead of
+    // having to parse an empty HTTP 204 response for each individual delete.
+    drop:(rowId,tableIds)=>tables.createOperations({
+      transactionId,
+      operations:tableIds.map(tableId=>({action:'delete',databaseId:'loop',tableId,rowId}))
+    }),
     async get(table,id){
       try{
         const row=await tables.getRow(ref(table,id,transactionId))

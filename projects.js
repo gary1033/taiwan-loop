@@ -11,6 +11,21 @@ const legacy='taiwan-loop.plan.1'
 const $=id=>document.getElementById(id)
 const validId=id=>typeof id==='string'&&/^[a-f0-9]{24}$/.test(id)
 const localError='無法儲存專案，請確認瀏覽器允許儲存且空間足夠。'
+const recordKey=id=>id===''?legacy:validId(id)?prefix+id:null
+const changed='行程已更新或移除，請回到專案清單重新確認。'
+function clearSettings(id,uid){
+  // Only clear keys scoped to this project on this device. Old unnamed
+  // plans share the unscoped settings with samples, so leave those intact.
+  if(!id)return true
+  const suffix=uid?'.'+uid+'.'+id:'.'+id
+  try{
+    for(const key of Object.keys(localStorage)){
+      if(key==='tw-packing'+suffix||key.startsWith('taiwan-loop.night.1.')&&key.endsWith(suffix)||
+        uid&&key==='taiwan-loop.pending.1'+suffix&&localStorage.getItem(key)==='null')localStorage.removeItem(key)
+    }
+    return true
+  }catch{return false}
+}
 const nameField=name=>`<label for="project-name">專案名稱</label>
   <input id="project-name" type="text" name="title" required maxlength="48" autocomplete="off" autofocus placeholder="例如：和朋友的花東之旅" value="${esc(name)}">`
 
@@ -18,7 +33,10 @@ const nameField=name=>`<label for="project-name">專案名稱</label>
 // tabs. The original unnamed itinerary keeps its old storage key.
 export function localProjects(read,write){
   function load(id){
-    if(!id)return restore(read(legacy,null))
+    if(id===''){
+      const old=restore(read(legacy,null))
+      return old?{...old,id}:null
+    }
     if(!validId(id))return null
     const row=read(prefix+id,null)
     if(!row||typeof row.name!=='string')return null
@@ -35,6 +53,17 @@ export function localProjects(read,write){
     const id=Array.from(crypto.getRandomValues(new Uint8Array(12)),v=>v.toString(16).padStart(2,'0')).join('')
     return save(id,trip,name)?id:null
   }
+  function remove(item){
+    const key=recordKey(item.id)
+    if(!key)return changed
+    try{
+      const latest=load(item.id)
+      if(!latest||latest.name!==item.name||latest.time!==item.time||
+        JSON.stringify(latest.trip)!==JSON.stringify(item.trip))return changed
+      localStorage.removeItem(key)
+      if(localStorage.getItem(key)!==null)return changed
+    }catch{return '無法刪除，請確認瀏覽器允許存取本機資料。'}
+  }
   function list(){
     const items=[]
     try{
@@ -48,13 +77,15 @@ export function localProjects(read,write){
     if(old)items.push({...old,id:'',name:'原有行程 · '+tripLabel(old.trip),time:0})
     return items.sort((a,b)=>b.time-a.time)
   }
-  return {load,save,create,list}
+  return {load,save,create,list,remove}
 }
 
-function card({id,name,trip:t,role}){
+function card({id,name,trip:t,role,owner}){
   const start=get(t.from)?.city,end=get(t.days.at(-1).to)?.city
   const route=t.manual?manualLabel(t):start===end?start+'出發環島':start+' → '+end
   const kind=role?'cloud':'local'
+  const leaving=role&&!owner
+  const action=leaving?'退出共編':'刪除'
   const edit=!role&&id?`<button class="project-edit" data-project="rename" data-id="${id}" aria-label="重新命名「${esc(name)}」">${icon('pencil-line',17)}</button>`:''
   return `<article class="project-card">
     <button class="project-open" data-project="${kind}" data-id="${esc(id)}">
@@ -63,10 +94,13 @@ function card({id,name,trip:t,role}){
       <span>${icon('calendar-days',16)}${t.date?rangeText(t.date,t.days.length):'日期未定'}</span>
       <span>${icon('route',16)}${esc(route)} · ${durationText(t.days.length)} · ${t.people??1} 人</span>
       <span class="project-continue">開啟行程 ${icon('arrow-right',17)}</span>
-    </button>${edit}</article>`
+    </button>${edit}
+    <button class="project-remove" data-project="${leaving?'leave':'delete'}" data-id="${esc(id)}"
+      aria-label="${action}「${esc(name)}」">${icon(leaving?'log-out':'trash-2',17)}${action}</button>
+  </article>`
 }
 
-export function mountProjects({cloud,store,popup,modal,notify,enter,settings}){
+export function mountProjects({cloud,store,popup,modal,notify,enter,settings,onRemoved}){
   const root=$('projects')
   const visible=()=>document.body.classList.contains('in-projects')
   const account=root.querySelector('[data-project=account]')
@@ -119,6 +153,59 @@ export function mountProjects({cloud,store,popup,modal,notify,enter,settings}){
     draft=null
     enter(id)
     if(setup)settings()
+  }
+  function confirmRemoval(id){
+    const remoteItem=remote.find(row=>row.id===id)
+    const item=remoteItem??store.load(id)
+    if(!item){refresh();notify(changed);return}
+    const leaving=remoteItem&&!item.owner
+    const name=item.name??'原有行程 · '+tripLabel(item.trip)
+    const title=leaving?'退出共編':remoteItem?'刪除雲端專案':'刪除本機專案'
+    const impact=leaving?'其他旅伴仍可使用這份行程。再次加入需要有效的邀請連結。':
+      remoteItem?'將永久刪除雲端行程。你和所有旅伴都無法再開啟，邀請連結也會失效。':
+      '將從這個瀏覽器永久刪除這份行程。其他專案和雲端副本不受影響。'
+    popup(title+'？',`<div class="project-impact">
+      <strong>${esc(name)}</strong>
+      <p>${impact}</p>
+      <p class="note">${id?'這台裝置上的行前清單與住宿註記也會清除。':''}已存版本與下載檔案會保留。</p>
+      <p id="project-error" role="alert"></p>
+      <div><button data-action="close" autofocus>取消</button>
+        <button id="project-confirm-remove">${icon(leaving?'log-out':'trash-2',18)}${leaving?'確認退出':'確認刪除'}</button></div>
+    </div>`,'project-modal')
+    const button=$('project-confirm-remove')
+    const error=$('project-error')
+    button.onclick=async()=>{
+      if(button.disabled||!modal.open)return
+      button.disabled=true
+      const warn=message=>{
+        if(!button.isConnected||!modal.open){notify(message);return}
+        error.textContent=message
+        button.hidden=true
+        const back=button.previousElementSibling
+        back.textContent='回專案清單'
+        back.focus()
+      }
+      try{
+        if(remoteItem){
+          const draft=localStorage.getItem('taiwan-loop.pending.1.'+item.uid+'.'+id)
+          if(draft&&draft!=='null'){
+            return warn('有尚未同步的修改，請先開啟這份專案完成同步。')
+          }
+          // Once sent, dismissing the dialog cannot cancel the transaction.
+          button.previousElementSibling.textContent='關閉'
+          button.textContent=leaving?'退出中…':'刪除中…'
+          await cloud.removeProject(item)
+        }else{
+          const problem=store.remove(item)
+          if(problem)return warn(problem)
+        }
+        const cleaned=clearSettings(id,item.uid)
+        if(button.isConnected&&modal.open)modal.close()
+        notify((leaving?'已退出共編':'已刪除專案')+(cleaned?'':'，部分本機設定未清除。'))
+      }catch(e){
+        warn(['permission-denied','not-found'].includes(e.code)?'專案已移除，或你已無法存取。':cloud.problem(e))
+      }finally{if(remoteItem)refresh();else draw()}
+    }
   }
   function named(title,name,submit,apply,note=''){
     popup(title,`<form id="project-form">${nameField(name)}${note}<p id="project-error" role="alert"></p>
@@ -229,6 +316,7 @@ export function mountProjects({cloud,store,popup,modal,notify,enter,settings}){
     if(op==='join')join()
     if(op==='account')cloud.signIn()
     if(op==='refresh')refresh()
+    if(op==='delete'||op==='leave')confirmRemoval(id)
     if(op==='local'||op==='quick')enter(id||'')
     if(op==='cloud'){
       b.disabled=true
@@ -259,7 +347,10 @@ export function mountProjects({cloud,store,popup,modal,notify,enter,settings}){
   })
   root.querySelectorAll('button[disabled]').forEach(b=>b.disabled=false)
   window.addEventListener('storage',e=>{
-    if(e.key===legacy||e.key?.startsWith(prefix))draw()
+    if(e.key===legacy||e.key?.startsWith(prefix)){
+      if(!visible()&&e.newValue===null)onRemoved(e.key===legacy?'':e.key.slice(prefix.length))
+      else draw()
+    }
   })
   return {refresh,copy:trip=>importTrip({trip},tripLabel(trip))}
 }

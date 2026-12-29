@@ -43,6 +43,17 @@
 .project-open .project-continue{padding-top:12px;margin-top:auto;color:var(--green);font-weight:700;font-size:16px}
 .project-edit{position:absolute;top:12px;right:12px;width:40px;height:40px;border-radius:50%;color:#597383}
 .project-edit:hover,.project-nav button:hover{background:var(--soft)}
+.project-remove{position:absolute;right:12px;bottom:12px;min-height:44px;padding:0 11px;gap:6px;border-radius:11px;font-size:15px;color:#a3372b}
+.project-remove:hover,.project-remove:focus-visible{background:#fff0ec}
+.project-remove[data-project=leave]{color:#675749}
+.project-impact strong{display:block;overflow-wrap:anywhere;background:#f1f6f5;border-radius:10px;padding:12px 15px;font-size:18px}
+.project-impact p{margin:14px 0;line-height:1.65}
+.project-impact .note{color:#526c79;font-size:15px}
+.project-impact>div{display:flex;gap:12px;margin-top:22px}
+.project-impact button{border:1px solid #c5d7d8;border-radius:11px;flex:1;min-height:46px}
+#project-confirm-remove{color:white;background:#ad3528;border-color:#ad3528}
+#project-confirm-remove:hover{background:#90251d}
+#project-confirm-remove[hidden]{display:none}
 .sample-shelf>div{grid-template-columns:repeat(2,minmax(0,1fr))}
 .sample-shelf button{justify-content:flex-start;gap:18px;text-align:left;padding:14px 22px 14px 14px;font-weight:500}
 .sample-shelf img{width:112px;height:84px;object-fit:cover;border-radius:12px}
@@ -117,6 +128,7 @@
   .project-open{padding:18px}
   .project-open strong{font-size:20px}
   .project-open .project-continue{padding-top:6px}
+  .project-remove{right:8px;bottom:8px}
   #project-foot{gap:2px 18px}
 }
 @media(max-width:370px){

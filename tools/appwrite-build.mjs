@@ -33,7 +33,7 @@ if(notices.length)writeFileSync('vendor/appwrite/NOTICE.txt',notices.join('\n\n'
 console.log('Web SDK includes: '+[...libs].sort().join(', '))
 const data=name=>JSON.parse(readFileSync('assets/'+name+'.json','utf8'))
 const spots=data('spots'),rail=data('stations')
-setup(spots,{},rail,data('catalog'),data('hostels'),data('extra'),[...data('food'),...data('food-osm')])
+setup(spots,{},rail,data('catalog'),data('hostels'),data('extra'),[...data('food'),...data('food-osm')],data('places-osm'))
 const ids=[...points.values()].map(p=>[p.id,p.food?1:p.hostel?2:0])
 const stub=`import {setup,points} from './planner.js'
 import handler from './backend/main.mjs'

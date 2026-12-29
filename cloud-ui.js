@@ -26,6 +26,9 @@ const subtitle=(t)=>`<div class="team-trip"><strong>${esc(tripLabel(t))}</strong
 const errors={
   'permission-denied':'你沒有這份行程的權限，或邀請已失效。請向建立者索取新連結。',
   'not-found':'找不到這份雲端行程。',
+  'project-changed':'行程已更新。請先查看最新內容，再決定是否刪除。',
+  'account-changed':'目前的登入帳號已變更，請重新開啟專案清單。',
+  'offline':'目前離線，請在連上網路後再試。',
   'unauthenticated':'登入已過期，請重新驗證信箱。',
   'invalid-input':'請確認行程名稱或暱稱。',
   'invalid-code':'驗證碼不符或已過期，請核對最新一封信或重新寄送。',
@@ -112,7 +115,8 @@ export function createCloud({current,isShared,popup,modal,notify,apply,restoreLo
     enabledSet({uid:user.uid,id:head.id})
     modal.close()
     live=new LiveTrip({store:api,uid:user.uid,head,apply,blocked,read,save:write,archive,
-      status:publish,fail:e=>resumeLocal(problem(e))})
+      status:publish,fail:e=>resumeLocal(['permission-denied','not-found'].includes(e.code)?
+        '這份雲端專案已刪除，或你已不在共編名單內。':problem(e))})
     live.start()
     notify('已開啟「'+head.name+'」')
   }
@@ -141,7 +145,8 @@ export function createCloud({current,isShared,popup,modal,notify,apply,restoreLo
       const chunk=await Promise.all(ids.slice(i,i+4).map(async id=>{
         try{
           const head=await api.fetchTrip(id)
-          return {id,name:head.name,role:head.owner===uid?'雲端 · 我建立的':'共編 · 我加入的',trip:readRoute(head.route)}
+          return {id,uid,owner:head.owner===uid,rev:head.rev,name:head.name,
+            role:head.owner===uid?'雲端 · 我建立的':'共編 · 我加入的',trip:readRoute(head.route)}
         }catch(e){
           if(!['not-found','permission-denied'].includes(e.code))partial=true
         }
@@ -149,6 +154,22 @@ export function createCloud({current,isShared,popup,modal,notify,apply,restoreLo
       items.push(...chunk.filter(Boolean))
     }
     return {items:user?.uid===uid?items:[],partial}
+  }
+  async function removeProject({id,uid,owner,rev}){
+    if(!navigator.onLine)throw {code:'offline'}
+    if(!user||user.uid!==uid)throw {code:'account-changed'}
+    if(!atLibrary()||busy)throw {code:'retry'}
+    busy=true
+    try{
+      if(owner){
+        const result=await api.deleteProject(id,rev)
+        if(result.deleted!==id)throw {code:'unavailable'}
+      }else await api.leave(id,uid)
+      if(enabled()?.uid===uid&&enabled()?.id===id)enabledSet(false)
+    }catch(e){
+      if(e.code==='unauthenticated'){user=null;ready=null;enabledSet(false)}
+      throw e
+    }finally{busy=false}
   }
   async function pickProject(id,button){
     if(!user||busy)return
@@ -496,7 +517,7 @@ export function createCloud({current,isShared,popup,modal,notify,apply,restoreLo
   window.addEventListener('offline',()=>live?.connectivity(false))
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)live?.queue()})
   return {
-    init,open,publish,detach,signIn,library,pickProject,newProject,problem,
+    init,open,publish,detach,signIn,library,pickProject,newProject,removeProject,problem,
     get user(){return user},
     get known(){return !!(config&&(user||enabled()||read('taiwan-loop.account.changed.1',false)))},
     get identity(){return live?{uid:live.uid,id:live.id}:null},

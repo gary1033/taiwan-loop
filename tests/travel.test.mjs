@@ -9,8 +9,8 @@ import {customized,reschedule} from '../reschedule.js'
 import {foodWeek} from '../sample.js'
 
 const data=name=>JSON.parse(readFileSync(new URL('../assets/'+name+'.json',import.meta.url),'utf8'))
-const govt=data('food'),osm=data('food-osm'),lodgings=data('hostels')
-setup(data('spots'),data('roads'),data('stations'),data('catalog'),lodgings,data('extra'),[...govt,...osm])
+const govt=data('food'),osm=data('food-osm'),lodgings=data('hostels'),more=data('places-osm')
+setup(data('spots'),data('roads'),data('stations'),data('catalog'),lodgings,data('extra'),[...govt,...osm],more)
 const index=buildIndex()
 const make=(days,extra={})=>plan({...defaults,...extra},days)
 const first=describe(make())[0]
@@ -124,14 +124,17 @@ test('依路程與青旅距離分配，七天範例有六個可用的近距離�
 test('餐飲資料、縣市、菜名、分類、座標與各區介紹一一對應',()=>{
   const {foods:rows}=index.records
   assert.deepEqual(new Set(rows.map(r=>r.county)),new Set(counties))
-  assert.equal(rows.length,govt.length+osm.length)
+  assert.equal(rows.length,govt.length+osm.length+more.foods.length+data('extra').filter(p=>p.food).length-1)
+  assert.ok(get('fn3511114597').unlisted)
+  assert.ok(!rows.some(r=>r.town.startsWith('蘭嶼')))
   assert.equal(new Set(rows.map(r=>r.p.id)).size,rows.length)
   const menus=new Map([...new Set(govt.map(r=>r[2].slice(0,3)))].map(c=>[c,data('menus/'+c)]))
   for(const {p,county,town} of rows){
     assert.ok(p.food&&p.name&&p.dishes.length&&p.tags.length&&town&&p.area===county+town,p.name)
     assert.ok(p.tags.every(t=>types.foods.includes(t)),p.name)
     assert.ok(p.lat>21.87&&p.lat<25.34&&p.lon>119.96&&p.lon<122.03,p.name)
-    if(p.menu.includes('_'))assert.ok(menus.get(county)[p.menu].street,p.name)
+    if(p.source)assert.ok(p.street&&p.note&&new URL(p.source).protocol==='https:',p.name)
+    else if(p.menu.includes('_'))assert.ok(menus.get(county)[p.menu].street,p.name)
     else assert.match(p.menu,/^[nw]\d+$/)
   }
   for(const scope of counties){

@@ -13,6 +13,7 @@
 3. 小組建立者可以複製邀請，接著按「下一步，設定日期與路線」。旅伴可直接開啟連結，或在首頁「加入共編」貼上邀請，登入自己的帳號並確認。一般行程副本只供各自編輯。
 4. 新專案從 **1 天、0 站** 開始。日期、出發地和終點都能留白。在「加入第一站」選一天，自己挑景點、美食或住宿。地點依加入順序排列，可從「編輯行程」調序、換天或移除。需要更多天可按「增加一天」，或在「行程設定」一次設定天數。範例需另外選擇。
 5. 舊版自動儲存的本機行程會顯示為「原有行程」。首頁「已存版本」和「匯入行程」可將備份開成獨立專案。本機命名專案可按卡片上的鉛筆改名。新專案的行前清單和住宿金額依專案分開留在瀏覽器，收藏和版本清單由同一瀏覽器共用。舊版沒有專案識別的私人紀錄留在原有行程。
+6. 按卡片右下角的「刪除」，確認名稱與影響範圍後才會移除專案。本機專案只從這個瀏覽器移除。雲端專案只有建立者能刪除，所有旅伴的存取權與邀請連結會一起失效。旅伴只能「退出共編」。兩種操作都會保留已存版本與下載的檔案，先前另存的副本也不受影響。
 
 ## 安排行程
 
@@ -55,7 +56,7 @@ Appwrite 免費專案[連續 7 天沒有開發活動可能暫停](https://appwri
 
 ## 找在地美食
 
-共有 4,266 個餐飲與伴手禮地點，分布於本島 19 縣市。可用「地方特色」、「飯麵主食」、「甜品冰飲」等分類，指定縣市或鄉鎮，或按菜名快速篩選。可直接輸入「九份芋圓」、「池上便當」、「嘉義火雞肉飯」、「台南牛肉湯」。菜名、分類和地方特色依店名及公開介紹整理，供搜尋參考，沒有評分或即時菜單。
+共 9,467 個餐飲與伴手禮地點，涵蓋本島 19 縣市、349 個鄉鎮市區。可用「地方特色」、「飯麵主食」、「甜品冰飲」等分類，指定縣市或鄉鎮，或按菜名快速篩選。「全部菜色」依目前範圍列出餐飲類別和地點數，點菜名就能篩選。可直接輸入「九份芋圓」、「池上便當」、「嘉義火雞肉飯」、「台南牛肉湯」。菜名、分類和地方特色依店名及公開介紹整理，供搜尋參考，沒有評分或即時菜單。 部落餐桌、假日市集及農漁場行程可能需要預約或配合開市日期，請參考各地點卡的提醒與來源。
 
 - 點店名可看來源、位置與可用的聯絡資訊，並指定早餐、午餐、下午茶、晚餐或宵夜。直接按「加入」也可以先不指定。加入時優先配合已有餐別的先後，其次比較距離。事後改餐別只會改標籤，可在「編輯行程」手動調序。
 - 1,701 個地點附有公開的營業時間，其中 633 個可辨識每週公休日。日期符合時顯示「可能公休」。未提醒也可能遇到公休、節日調整、售完或搬遷，請向店家核對供餐時間與當日菜單。
@@ -66,7 +67,7 @@ Appwrite 免費專案[連續 7 天沒有開發活動可能暫停](https://appwri
 
 ## 地點與距離
 
-- 共 5,339 個景點與車站。沿途推薦取當天各站直線 12 公里內的地點，輪流列出各站候選。指定單站看 15 公里內，找旅宿預設看抵達點 20 公里內。若附近找不到符合條件的旅宿，會另標示 40 公里內最近的至多三間。直接在預設範圍輸入關鍵字可搜全台本島，也可指定縣市縮小範圍。
+- 共 7,300 個景點與車站。景點類型可篩選「海岸沙灘」、「夜市」、「博物展館」、「觀景台」、「公園綠地」與「瀑布」，也能直接搜尋「宜蘭夜市」等地名加類型。沿途推薦取當天各站直線 12 公里內的地點，輪流列出各站候選。指定單站看 15 公里內，找旅宿預設看抵達點 20 公里內。若附近找不到符合條件的旅宿，會另標示 40 公里內最近的至多三間。直接在預設範圍輸入關鍵字可搜全台本島，也可指定縣市縮小範圍。
 - 新增景點或餐飲地點會保留原有各站順序。預估多繞超過 45 公里時先詢問。若有其他天可少繞超過 10 公里，會列出較順路的日期供選擇。更換既選旅宿或旅宿距抵達點逾 15 公里時也會提醒。直線距離無法反映河流、高山或步行出入口。
 - 「房型與設施」可以複選，結果須符合全部條件。「近台鐵站」表示與收錄的沿線台鐵站直線距離在 1 公里內。最近的站不一定是最適合上下車的站。未標示的設施代表資料不足。
 - 本版涵蓋 17 個縣市，共 195 間青年旅舍、背包客棧、含背包房型的旅宿、膠囊旅宿與其他候選。以登記名稱、介紹、英文資料和房型線索篩選，分類供搜尋使用，部分旅宿僅有少數房型適用。新竹市、縣尚未收錄，可改到[台灣旅宿網](https://www.taiwanstay.net.tw/TSA/web_page/TSA020100.jsp)查詢。旅宿登記房價不等同單床費用，請以實際報價為準。
@@ -141,17 +142,20 @@ python tools/catalog.py .work/Attraction-json.zip assets/catalog.json
 python tools/hostels.py .work/Hotel-zh.zip .work/Hotel-en.zip assets/hostels.json
 python tools/districts.py .work/taiwan.gpkg assets/districts
 python tools/foods.py .work/Restaurant-json.zip .work/taiwan.gpkg assets
+python tools/places.py .work/taiwan.gpkg assets
 ```
 
 景點和餐飲介紹分別按縣市輸出到 `assets/guide` 和 `assets/menus`。更新時請核對既有 ID、旅宿官網、資料修正清單與例外座標，再重跑測試。地形可在空白的 `.work/terrain` 目錄內執行 `python ../../tools/dem.py` 取得高程格網，再從專案根目錄執行 `python tools/relief.py` 生成 WebP。這兩步使用 requests、numpy、Pillow 和 scipy。
 
 ## 地圖與資料來源
 
-- 交通部觀光署（2026）[景點－觀光資訊資料庫](https://data.gov.tw/dataset/7777)，觀光資料標準 V2.1，資料日期 2026-12-26。篩選本島 5,265 筆，整理分類、地點、簡介和開放時間。補充 14 個常訪地點，來源見 [extra.json](assets/extra.json)。合併同地點的重複項目，保留少數位置待確認的 ID 以讀取舊連結。
-- 交通部觀光署（2026）[餐飲－觀光資訊資料庫](https://data.gov.tw/dataset/7779)，觀光資料標準 V2.1，資料日期 2026-12-26。篩選本島有餐點線索並通過行政區比對的 2,779 筆，見 [food.json](assets/food.json) 和各縣市的[店家資料](assets/menus)。依店名、餐飲介紹及類別產生搜尋詞，見 [flavors.py](tools/flavors.py)。地方菜名參照[台北旅遊網](https://www.travel.taipei/zh-tw/must-visit/tasterguide)、[新北市觀光旅遊網](https://newtaipei.travel/zh-tw/shop/cuisines)、[宜蘭旅遊網](https://travel.yilan.gov.tw/zh-tw/cuisines/)及[高雄旅遊網](https://khh.travel/zh-tw/board-and-lodging/cuisines/)。
+- 交通部觀光署（2026）[景點－觀光資訊資料庫](https://data.gov.tw/dataset/7777)，觀光資料標準 V2.1，資料日期 2026-12-26。篩選本島 5,265 筆，整理分類、地點、簡介和開放時間。補充 16 個常訪地點，來源見 [extra.json](assets/extra.json)。合併同地點的重複項目，保留少數位置待確認的 ID 以讀取舊連結。
+- 交通部觀光署（2026）[餐飲－觀光資訊資料庫](https://data.gov.tw/dataset/7779)，觀光資料標準 V2.1，資料日期 2026-12-26。篩選本島有餐點線索並通過行政區比對的 2,781 筆，見 [food.json](assets/food.json) 和各縣市的[店家資料](assets/menus)。依店名、餐飲介紹及類別產生搜尋詞，見 [flavors.py](tools/flavors.py)。地方菜名參照[台北旅遊網](https://www.travel.taipei/zh-tw/must-visit/tasterguide)、[新北市觀光旅遊網](https://newtaipei.travel/zh-tw/shop/cuisines)、[宜蘭旅遊網](https://travel.yilan.gov.tw/zh-tw/cuisines/)及[高雄旅遊網](https://khh.travel/zh-tw/board-and-lodging/cuisines/)。
 - 交通部觀光署（2026）[旅館民宿中文資料](https://data.gov.tw/dataset/7780)及[英文資料](https://data.gov.tw/dataset/73280)，資料日期 2026-12-29。彙整旅宿名稱、登記編號、地址、電話與設施，連至對應的台灣旅宿網介紹頁。部分座標另核對[臺北市門牌資料](https://data.taipei/dataset/detail?id=b7c8e724-1e98-45ee-a0bd-f3840623ed97)與[新北市觀光旅遊網](https://newtaipei.travel/zh-tw/accommodation/detail/302717)。
 - 國營臺灣鐵路股份有限公司（2026）[臺鐵車站基本資料集](https://data.gov.tw/dataset/33425)。篩選及排列 195 個沿線位置，枋野只作繪圖。上述政府開放資料依[政府資料開放授權條款第 1 版](https://data.gov.tw/license)公開釋出，使用者遵守條款即可利用。
-- 街區概圖、公路、補充景點、餐飲點位及部分修正座標採用 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，對應衍生資料依 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供。街區資料取自 [Geofabrik Taiwan](https://download.geofabrik.de/asia/taiwan.html) 2026-12-28 UTC 快照，簡化後分區存放於 [assets/districts](assets/districts)。另從同一份快照挑出 1,487 個具餐點線索的商家，見 [food-osm.json](assets/food-osm.json)，保留原始節點或路徑編號，可從店家介紹連回地圖。補充點位與修正見 [extra.json](assets/extra.json) 與 [planner.js](planner.js) 的 `correctedLocations`。2026-12-29 透過 [OSRM](https://project-osrm.org/) 估算雙向相鄰汽車路段，見 [roads.json](assets/roads.json)。可以[協助修正地圖](https://www.openstreetmap.org/fixthemap)。
+- 街區概圖、公路、補充景點、餐飲點位及部分修正座標採用 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，對應衍生資料依 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供。街區資料取自 [Geofabrik Taiwan](https://download.geofabrik.de/asia/taiwan.html) 2026-12-28 UTC 快照，簡化後分區存放於 [assets/districts](assets/districts)。同一份快照的原始餐飲索引有 1,487 筆，含 1 筆只保留舊版相容的離島店家，見 [food-osm.json](assets/food-osm.json)，保留原始節點或路徑編號，可從店家介紹連回地圖。補充點位與修正見 [extra.json](assets/extra.json) 與 [planner.js](planner.js) 的 `correctedLocations`。2026-12-29 透過 [OSRM](https://project-osrm.org/) 估算雙向相鄰汽車路段，見 [roads.json](assets/roads.json)。可以[協助修正地圖](https://www.openstreetmap.org/fixthemap)。
+- 新增的 [OpenStreetMap 點位索引](assets/places-osm.json) 採同一份台灣快照，依 ODbL 1.0 釋出。由 [places.py](tools/places.py) 比對鄉鎮界線、過濾泛稱、重複店家和鄰近同名地點後，補充 1,959 個景點與 5,189 個餐飲地點。地圖點位可能在園區內，請另查出入口、通行限制及開放時間。
+- [人工整理的 11 個特色餐飲與伴手禮地點](assets/extra.json) 逐筆附來源，包含農業部[農業易遊網](https://ezgo.ardswc.gov.tw/zh-tw/)、交通部觀光署及地方政府介紹。補充位置採用[屏東縣全縣門牌檔](https://data.gov.tw/dataset/170847)、[花蓮縣門牌點位資料](https://data.gov.tw/dataset/175221)、[高雄市門牌坐標](https://data.gov.tw/dataset/177859)（政府資料開放授權條款第 1 版）、[農村地方美食小吃特色料理](https://data.gov.tw/dataset/6037)、地點來源頁及 OpenStreetMap。佳冬蕭家古厝和港口吊橋分別參考 OSM way 563208317 和 96352147，正老牌潮州冷熱冰和藍蜻蜓分別參考 OSM node 7013414088 和 2596214512。
 - 地形取自 [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)（2026-12-29），參見[來源與署名說明](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)。SRTM and GMTED2010 data courtesy of the U.S. Geological Survey. ETOPO1: National Centers for Environmental Information, NESDIS, NOAA, U.S. Department of Commerce. 本站裁切、拼接及陰影著色，海上波紋為裝飾，不表示水深。
 - [Leaflet 1.9.4](vendor/leaflet/LICENSE) 與 [Lucide 0.468.0](vendor/lucide/LICENSE) 各依原授權使用。海岸公路封面以內建 ImageGen 生成，[封面提示詞](tools/cover.md)。
 

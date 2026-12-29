@@ -19,13 +19,13 @@ function who(req){
 function record(table,id,value){
   return {$databaseId:'loop',$tableId:table,$id:id,record:JSON.stringify(value)}
 }
-const store=memoryStore(({table,id,value,readers})=>{
+const store=memoryStore(({table,id,value,readers,deleted})=>{
   const channel='tablesdb.loop.tables.'+table+'.rows.'+id
   for(const ws of sockets.clients){
     if(!readers.includes(ws.uid)||ws.readyState!==1)continue
     const subscriptions=[...ws.subs].filter(([,list])=>list.includes(channel)).map(([k])=>k)
     if(!subscriptions.length)continue
-    const data={channels:[channel],events:[channel+'.update'],payload:record(table,id,value),timestamp:new Date().toISOString(),subscriptions}
+    const data={channels:[channel],events:[channel+(deleted?'.delete':'.update')],payload:record(table,id,value),timestamp:new Date().toISOString(),subscriptions}
     ws.send(JSON.stringify({type:'event',data}))
   }
 })

@@ -15,7 +15,7 @@ export function explorerPanel(d,days,view,index,undo){
   const stay=view.type==='stays',food=view.type==='foods'
   const anchors=Array.from(new Set(d.stops))
   const region=counties.includes(view.scope)
-  const towns=region?Array.from(food?new Set(index.records.foods.filter(r=>r.county===view.scope).map(r=>r.town)):index.areas.get(view.scope)).sort((a,b)=>a.localeCompare(b,'zh-TW')):[]
+  const towns=region?Array.from(new Set(index.records[view.type].filter(r=>r.county===view.scope).map(r=>r.town))).sort((a,b)=>a.localeCompare(b,'zh-TW')):[]
   const count=days.filter(day=>day.stay).length
   const area=stay?'抵達點附近':'沿途推薦'
   const stage=stay?`<span class="night-badge">第 ${d.i+1} 晚</span><h2>${esc(get(d.base)?.city||'選擇住宿')}</h2>`:dayBadge(d)+`<h2>${routeTitle(d)}</h2>`
@@ -148,8 +148,9 @@ export function pointInfo(p,d,item,favorites,view,full,occupied){
     `<div class="tag-list">${tagList(item?.tags??[])}</div>
     ${p.note?`<p>${esc(p.note)}</p>`:''}
     ${p.guide?'<div id="guide-detail" aria-live="polite">正在讀取景點資料…</div>':
+      p.theme?'<p class="note">位置來自 OpenStreetMap，標記可能在園區內。出發前請確認開放狀況、實際入口及交通方式。</p>':
       !p.note?'底圖座標僅供定位。請先確認開放時間及轉乘方式。':''}
-    ${source?link(source,'查看景點資料 '+icon('external-link',15),'source-link'):''}`
+    ${source?link(source,(p.theme?'查看地圖資料 ':'查看景點資料 ')+icon('external-link',15),'source-link'):''}`
   let foot=''
   if(view&&!selected){
     const after=stay?d.base:insertion(d,p.id).after

@@ -7,7 +7,7 @@ import {nightKey,totals} from '../nights.js'
 
 const data = name=>JSON.parse(readFileSync(new URL('../assets/'+name+'.json',import.meta.url),'utf8'))
 const catalog=data('catalog'),hostels=data('hostels'),extra=data('extra')
-setup(data('spots'),data('roads'),data('stations'),catalog,hostels,extra)
+setup(data('spots'),data('roads'),data('stations'),catalog,hostels,extra,[],{sights:data('places-osm').sights})
 const index=buildIndex()
 const make=(options={})=>plan({...defaults,...options})
 const days=describe(make())
@@ -44,7 +44,8 @@ test('各縣市的景點、車站、補充地點及旅宿都能在對應區域�
   }
   for(const p of extra){
     assert.equal(new URL(p.source).protocol,'https:')
-    assert.ok(sights({scope:p.area.slice(0,3),town:p.area.slice(3)}).some(s=>s.row.p.id===p.id))
+    const matches=search(index,days[0],{type:p.food?'foods':'sights',scope:p.area.slice(0,3),town:p.area.slice(3)})
+    assert.ok(matches.some(s=>s.row.p.id===p.id))
   }
   for(const county of counties){
     const list=sights({scope:county})

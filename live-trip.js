@@ -25,7 +25,7 @@ export class LiveTrip {
   }
   start(){
     this.stopWatch=this.store.watch(this.id,head=>this.receive(head),e=>this.error(e),
-      this.uid===this.head.owner?null:this.uid,connected=>{
+      this.uid,connected=>{
         this.delayed=!connected
         this.publish()
       })

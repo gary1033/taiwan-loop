@@ -2,7 +2,7 @@ import {get,points,distance} from './planner.js'
 
 export const counties='台北市 新北市 基隆市 桃園市 新竹市 新竹縣 苗栗縣 台中市 彰化縣 南投縣 雲林縣 嘉義市 嘉義縣 台南市 高雄市 屏東縣 宜蘭縣 花蓮縣 台東縣'.split(' ')
 export const types={
-  sights:['山海自然','老街市集','藝文歷史','步道戶外','親子休閒','溫泉','車站'],
+  sights:['山海自然','老街市集','藝文歷史','步道戶外','親子休閒','溫泉','車站','海岸沙灘','夜市','博物展館','觀景台','公園綠地','瀑布'],
   foods:['地方特色','早餐輕食','小吃點心','飯麵主食','海鮮漁獲','餐廳合菜','甜品冰飲','咖啡茶飲','伴手好禮','蔬食素食','在地餐飲'],
   stays:['青年旅舍','背包客棧','背包房型','膠囊旅宿','青旅候選']
 }
@@ -19,8 +19,16 @@ const interests=[
   [/步道|古道|自行車|登山|單車|健行|親山|木棧道|林道|登山口|森林遊樂區/,[13,16]],
   [/親子|兒童|公園|牧場|農場|動物園|遊樂園|觀光工廠|海生館|海洋生物博物館|天文館|科學博物館/,[9,14,15,19,20,26,27]],
   [/溫泉|冷泉|湯屋|足湯/,[10]],
-  [/車站$|火車站$|轉運站$/,[]]
+  [/車站$|火車站$|轉運站$/,[]],
+  [/海岸|海灘|海水浴場|海灣|沙灘|海濱|海蝕|礫灘|海角|海岬|潮間帶|七星潭|三仙台|石梯坪|外澳/,[]],
+  [/夜市/,[]],
+  [/博物|美術館|文物館|紀念館|歷史館|文學館|展覽館|科學館|故事館|展示館|文化館|海生館|天文館|藝術館/,[]],
+  [/觀景|眺望台|瞭望台|展望台|景觀台|觀海平台|觀星台|觀日台/,[]],
+  [/公園|綠地|植物園|綠園道/,[]],
+  [/瀑布/,[]]
 ]
+const themes={市集:'老街市集',展館:'博物展館',史蹟:'藝文歷史',觀景:'觀景台',步道:'步道戶外',
+  公園:'公園綠地',海岸:'海岸沙灘',山海:'山海自然',遊憩:'親子休閒',燈塔:'藝文歷史'}
 const normalize=s=>String(s).toLowerCase().replaceAll('臺','台').replaceAll('溼','濕').replace(/[\s\-‧·_()（）]+/g,'')
 const simple=s=>normalize(s).replaceAll('觀光','').replaceAll('火車站','車站').replace(/^台鐵/,'')
 const duplicateNames=new Map([
@@ -31,7 +39,7 @@ const duplicateNames=new Map([
   ['七股鹽山園區','七股鹽山']
 ])
 const aliasesByName=new Map([['日月潭水社碼頭','日月潭 水社'],['彩虹村','彩虹眷村'],['台東舊站特區','鐵花村 鐵花新聚落'],['鹿野高台','熱氣球']])
-const taste=s=>simple(s).replaceAll('魯肉','滷肉').replace(/[控焢扣]肉/g,'爌肉')
+export const taste=s=>simple(s).replaceAll('魯肉','滷肉').replace(/[控焢扣]肉/g,'爌肉')
   .replaceAll('豆乾','豆干').replaceAll('板條','粄條').replaceAll('米台目','米苔目')
   .replace(/鼎邊[銼糊]/g,'鼎邊趖').replaceAll('海產','海鮮').replaceAll('麻薯','麻糬')
   .replaceAll('炸蛋蔥油餅','炸彈蔥油餅').replace(/[刨挫]冰/g,'剉冰').replaceAll('焿','羹')
@@ -60,6 +68,7 @@ function categories(p){
   }
   if(p.station!=null)return ['車站']
   const found=interests.flatMap(([match],i)=>match.test(p.name)?[types.sights[i]]:[])
+  if(p.theme&&themes[p.theme]&&!found.includes(themes[p.theme]))found.push(themes[p.theme])
   // Prefer the explicit name when a national scenic area's database code is
   // also used for a market, museum or station in that area.
   for(const [i,[,codes]] of interests.entries()){
@@ -110,10 +119,12 @@ export function buildIndex(){
       if(p.guide)guides.set(p.guide,item)
       names.set(location,item)
     }
-    if(!areas.has(county))areas.set(county,new Set())
-    areas.get(county).add(town)
     byId.set(p.id,item)
-    if(!p.unlisted)records[type].push(item)
+    if(!p.unlisted){
+      if(!areas.has(county))areas.set(county,new Set())
+      areas.get(county).add(town)
+      records[type].push(item)
+    }
   }
   for(const p of points.values())if(!byId.has(p.id)&&p.station!=null)byId.set(p.id,byId.get('r'+p.name.slice(0,-2)))
   return {records,byId,areas}
@@ -149,7 +160,9 @@ export function search(index,day,options,favorites=new Set()){
   const stay=type==='stays',food=type==='foods'
   const county=counties.includes(scope)?scope:''
   const words=q.trim().split(/\s+/).map(food?taste:normalize).filter(Boolean)
-  const region=food&&words.map(regionTerm).find(Boolean)
+  // A bare landmark (九份) shouldn't match everything in the broader
+  // district (瑞芳). For compound queries the region can qualify a type.
+  const region=!stay&&words.map(regionTerm).find(r=>r&&(food||!districts.has(r.label)||!words.includes(r.label)))
   const isAnchor=!!get(scope)
   const around=stay?day.base:day.to
   const anchors=isAnchor?[scope]:stay?(around?[around]:[]):Array.from(new Set(day.stops))
@@ -162,10 +175,10 @@ export function search(index,day,options,favorites=new Set()){
     const {p}=row
     if(saved&&!favorites.has(p.id))continue
     if(options.dish&&!p.dishes?.includes(options.dish))continue
-    // Match compound searches such as 台南牛肉湯 and 礁溪蔥油餅.
+    // Match compound searches such as 宜蘭夜市 and 礁溪蔥油餅.
     if(!words.every(w=>{
       if(row.query.includes(w)||row.query.includes(simple(w)||w))return true
-      if(!food)return false
+      if(stay)return false
       let rest=w
       if(region&&p.area.startsWith(region.area)&&w.startsWith(region.label))rest=w.slice(region.label.length)
       for(const prefix of [row.county,row.county.slice(0,-1),row.town,row.town.slice(0,-1)]){
@@ -183,6 +196,7 @@ export function search(index,day,options,favorites=new Set()){
     if((byRoute&&km>12||isAnchor&&km>(options.radius??15))&&!saved)continue
     if(stay&&scope==='route'&&!words.length&&!saved&&km>(options.radius??20))continue
     const rank=words.reduce((s,w)=>{
+      if(!food&&row.name===simple(w))return s-1
       const term=region&&p.area.startsWith(region.area)&&w.startsWith(region.label)?w.slice(region.label.length):w
       const word=simple(term)||term
       if(!word)return s

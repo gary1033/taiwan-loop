@@ -109,7 +109,8 @@ export const manage=id=>command('manage',{id})
 export const issue=id=>command('issue',{id})
 export const revoke=id=>command('revoke',{id})
 export const removeMember=(id,uid)=>command('remove',{id,uid})
-export const leave=id=>command('leave',{id})
+export const leave=(id,account)=>command('leave',{id,account})
+export const deleteProject=(id,rev)=>command('delete',{id,rev})
 export async function create(uid,name,route){
   readRoute(route)
   const data=await command('create',{name,route})
@@ -126,11 +127,11 @@ export async function write(uid,id,base,route){
 
 // All updates use server-side revision checks. Realtime only supplies
 // snapshots. Re-read on reconnect and foregrounding to recover missed events.
-export function watch(id,receive,failed,guest,connection){
+export function watch(id,receive,failed,uid,connection){
   const socket=new Realtime(client)
   const channel=(table,key)=>Channel.tablesdb('loop').table(table).row(key)
   const channels=[channel('trips',id)]
-  if(guest)channels.push(channel('recent',guest))
+  if(uid)channels.push(channel('recent',uid))
   let stopped=false,reading=false,again=false,connected=false,timer,refreshTimer
   function network(ok){
     if(stopped)return
@@ -164,11 +165,13 @@ export function watch(id,receive,failed,guest,connection){
   })
   socket.onClose(()=>network(false))
   socket.onError(()=>network(false))
-  function onEvent({payload}){
+  function onEvent({payload,events=[]}){
     if(stopped)return
     try{
-      if(payload.$tableId==='recent'&&payload.$id===guest){
+      if(payload.$tableId==='recent'&&payload.$id===uid){
         if(!JSON.parse(payload.record).includes(id))failed(failure('permission-denied'))
+      }else if(payload.$id===id&&events.some(event=>event.endsWith('.delete'))){
+        failed(failure('not-found'))
       }else if(payload.$id===id)receive(parseHead(JSON.parse(payload.record),id))
       else refresh()
     }catch{refresh()}
