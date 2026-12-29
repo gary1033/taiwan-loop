@@ -239,7 +239,14 @@ def exercise(browser,w,h):
         action('saved')
         assert '劉山東' in loc('.candidate').first.inner_text()
         day(0)
-        loc('.example-link').click()
+        loc('a[href="#food-five"]').click()
+        expect(loc('.shared-note')).to_contain_text('五天美食範例')
+        expect(loc('.day-meals')).to_have_count(5)
+        expect(loc('.stay-name')).to_have_count(4)
+        assert data()==snapshot
+        action('original')
+        expect(loc('.day-row')).to_have_count(9)
+        loc('a[href="#food-week"]').click()
         expect(loc('.day-meals')).to_have_count(7)
         expect(loc('.stay-name')).to_have_count(6)
         assert data()==snapshot

@@ -6,3 +6,5 @@
 *.png binary
 *.jpg binary
 *.webp binary
+*.ttf binary
+vendor/pdf/*.js -diff linguist-vendored

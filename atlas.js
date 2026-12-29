@@ -4,7 +4,7 @@ const ll = id => [get(id).lat,get(id).lon]
 const pos = ([x,y])=>[y,x]
 const escape = s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const mainland = [[21.88,119.94],[25.32,122.03]]
-const bounds = [[21.69954147598265,119.14947509765625],[25.45071496435027,122.2503662109375]]
+export const terrainBounds = [[21.69954147598265,119.14947509765625],[25.45071496435027,122.2503662109375]]
 const cities = [
   ['基隆',25.131,121.745,1],['宜蘭',24.751,121.8,1],['屏東',22.66,120.49,1],
   ['台南',23.0,120.19,-1],['嘉義',23.486,120.45,-1],['彰化',24.06,120.45,-1],
@@ -21,7 +21,7 @@ export class Atlas {
     this.map=L.map('map',{zoomControl:false,attributionControl:false,zoomSnap:0,zoomDelta:.55,
       maxZoom:14.8,minZoom:5.8,zoomAnimation:false,markerZoomAnimation:false,fadeAnimation:false,
       maxBounds:[[19,115],[28,127]],maxBoundsViscosity:.9,preferCanvas:true}).setView([23.6,121],7)
-    this.terrain=L.imageOverlay('assets/terrain.webp',bounds,{alt:'台灣地形',pane:'tilePane'}).addTo(this.map)
+    this.terrain=L.imageOverlay('assets/terrain.webp',terrainBounds,{alt:'台灣地形',pane:'tilePane'}).addTo(this.map)
     // Optional, interactive use only. Do not preload or cache map tiles in the app.
     this.streets=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
       maxZoom:18,updateWhenIdle:true,keepBuffer:0

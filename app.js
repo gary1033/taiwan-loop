@@ -7,7 +7,8 @@ import {buildIndex,search,browse,insertion,counties} from './discover.js'
 import {pageSize,explorerPanel,summary,resultList,pointInfo,guideDetail,facilityForm} from './explorer.js'
 import {esc,icon,btn,link,dateText,routeTitle,dayBadge,metric,trim} from './ui.js'
 import {nightKey,nightPanel,totals} from './nights.js'
-import {foodWeek} from './sample.js'
+import {foodFive,foodWeek} from './sample.js'
+import {openFiles} from './files-ui.js'
 import {onDate,setTime,timeText} from './timing.js'
 import {editTimes,timingLink,dayCaption,dayClock,stopClock,candidateClock,plannedClock,levelText} from './timing-ui.js'
 
@@ -19,10 +20,14 @@ const modeName=()=>trip.days.every(d=>d.mode===trip.mode)?modes[trip.mode].label
 const roadURL='https://168.thb.gov.tw/thb168'
 const trainURL='https://tip.railway.gov.tw/tra-tip-web/tip/tip001/tip112/querybytime'
 const key='taiwan-loop.plan.1'
+const examples=new Map([
+  ['#food-five',{make:foodFive,label:'五天美食範例 · 10 個美食地點與 4 晚住宿候選，尚未訂房。'}],
+  ['#food-week',{make:foodWeek,label:'七天美食範例 · 12 間店與 6 晚住宿候選，尚未訂房。'}]
+])
 const safeRead=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))??fallback}catch{return fallback}}
 const safeWrite=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
 const copyTrip=t=>JSON.parse(JSON.stringify(t))
-let trip,days,atlas,active=-1,editing=false,undo=null,toastTimeout,shared=false
+let trip,days,atlas,active=-1,editing=false,undo=null,toastTimeout,shared=false,saveFailed=false
 let directory,view=null
 const favoriteKey='taiwan-loop.favorites.1'
 const favorites=new Set([safeRead(favoriteKey,[])].flat().filter(id=>typeof id==='string'))
@@ -35,12 +40,13 @@ function notify(message){
   toastTimeout=setTimeout(()=>$('toast').classList.remove('on'),3600)
 }
 function loadTrip(){
+  saveFailed=false
   clearTimeout(toastTimeout)
   $('toast').classList.remove('on')
   const saved=restore(safeRead(key,null))
-  const sample=location.hash==='#food-week'
+  const sample=examples.get(location.hash)
   const hasLink=sample||location.hash.startsWith('#trip=')
-  const incoming=sample?restore(foodWeek()):hasLink?decode(location.hash.slice(6)):null
+  const incoming=sample?restore(sample.make()):hasLink?decode(location.hash.slice(6)):null
   if(hasLink&&!incoming)notify('這個分享連結不完整，已載入本機行程。')
   shared=!!incoming
   const source=incoming??saved
@@ -54,8 +60,9 @@ function commit(t,msg,redraw=true){
   if(shared)history.replaceState(null,'','#trip='+encode(trip))
   else if(location.hash)history.replaceState(null,'',location.pathname+location.search)
   const ok=shared||safeWrite(key,trip)
+  saveFailed=!ok
   render(redraw)
-  if(!ok)notify('瀏覽器限制本機儲存，請複製分享連結保留行程。')
+  if(!ok)notify('瀏覽器未能儲存，請用「儲存 / PDF」下載備份。')
   else if(msg)notify(msg)
 }
 function foodSummary(day){
@@ -103,7 +110,9 @@ function overview(){
   <div class="overview-buttons"><button data-action="edit" class="edit-all">${icon('pencil-line')}編排行程</button>
   ${nights?`<button data-action="nights" class="edit-all">${icon('bed-double')}住宿 ${days.filter(d=>d.stay).length}/${nights} 晚</button>`:`<button data-action="foods" class="edit-all">${icon('utensils')}挑選美食</button>`}</div>
   ${days.some(d=>d.min>480||d.mode==='bike'&&d.km>100)?'<p class="mode-note">部分天數移動時間較長，可增加天數或分段搭火車。</p>':''}
-  ${shared?'':`<a href="#food-week" class="example-link">${icon('utensils',15)}試看七天美食行程${icon('chevron-right',16)}</a>`}`
+  ${shared?'':`<div class="example-links">${icon('utensils',16)}美食範例
+    <a href="#food-five" class="example-link" aria-label="試看五天美食行程">5 天 4 夜${icon('chevron-right',15)}</a>
+    <a href="#food-week" class="example-link" aria-label="試看七天美食行程">7 天 6 夜${icon('chevron-right',15)}</a></div>`}`
 }
 function detail(){
   const d=days[active], mode=modes[d.mode]
@@ -203,7 +212,7 @@ function render(refit=true){
     atlas.show(days,active,refit)
   }
   if(shared){
-    const note=location.hash==='#food-week'?'七天美食範例 · 12 間店與 6 晚住宿候選，尚未訂房。':'這是分享副本，修改只會更新網址。'
+    const note=examples.get(location.hash)?.label??'這是分享副本，修改只會更新網址。可用「儲存 / PDF」另存版本。'
     panel.insertAdjacentHTML('afterbegin',`<div class="shared-note">${note}<div><button data-action="save-copy">存為我的行程</button><button data-action="original">回我的行程</button></div></div>`)
   }
   panel.scrollTop=scroll
@@ -561,6 +570,7 @@ function share(){
     <input id="share-url" aria-label="行程連結" readonly value="${esc(url)}">
     <button id="copy" class="primary wide-action">${icon('copy')}複製行程連結</button>
     ${navigator.share?'<button id="send" class="sub-action">分享給旅伴</button>':''}
+    <button class="sub-action share-export" data-action="files">${icon('file-down')}下載 PDF 或儲存行程</button>
     <p class="note">任何取得連結的人都能讀取這份行程，請只傳給信任的人。</p>`)
   $('copy').onclick=async()=>{
     try{await navigator.clipboard.writeText(url)}
@@ -575,12 +585,33 @@ function share(){
 function contract(){
   if(document.body.classList.contains('expanded'))document.querySelector('[data-action="expand"]').click()
 }
+function openPersonal(value,message){
+  const old=shared?(restore(safeRead(key,null))?.trip??plan({...defaults})):trip
+  if(!safeWrite(key,value))return false
+  history.replaceState(null,'',location.pathname+location.search)
+  trip=value
+  shared=false
+  saveFailed=false
+  undo=old
+  modal.close()
+  contract()
+  select(-1)
+  notify(message)
+  return true
+}
 function handle(action,el){
   const index=Number(el.closest('li')?.dataset.index)
   const {id,when}=el.dataset
   const i=when==null?active:+when
   switch(action){
     case 'original':location.hash='';break
+    case 'files':{
+      const saved=restore(safeRead(key,null))?.trip
+      const stored=saveFailed?false:saved?encode(saved)===encode(trip):null
+      openFiles({trip,days,shared,stored,popup,modal,
+        load:t=>openPersonal(t,'已開啟行程，可復原上次修改')})
+      break
+    }
     case 'time':
       editTimes({trip,days,popup,scope:i,focus:el.dataset.focus,apply:value=>{
         modal.close()
@@ -594,15 +625,10 @@ function handle(action,el){
         <button class="sub-action" data-action="close">保留原有行程</button>`)
       break
     case 'confirm-copy':{
-      if(!shared)break
-      const old=restore(safeRead(key,null))?.trip??plan({...defaults})
-      modal.close()
-      if(!safeWrite(key,trip)){notify('無法儲存，請複製分享連結保留這份行程。');break}
-      history.replaceState(null,'',location.pathname+location.search)
-      shared=false
-      undo=old
-      select(-1)
-      notify('已存為我的行程，可復原上次修改')
+      if(shared&&!openPersonal(trip,'已存為我的行程，可復原上次修改')){
+        modal.close()
+        notify('無法儲存，請用「儲存 / PDF」下載備份。')
+      }
       break
     }
     case 'home':contract();select(-1);break
