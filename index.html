@@ -4,15 +4,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0e8276">
-  <meta name="description" content="自己排五天四夜的台灣環島旅行。選出發地、方向與交通方式，沿途挑景點、找青年旅舍，在地圖查看每天的路線，分享給旅伴。">
-  <meta property="og:title" content="環島日和｜台灣五日行程規劃">
+  <meta name="description" content="自己排台灣環島旅行。自訂天數、日期、起訖和交通方式，沿途選景點、吃在地美食、找青年旅舍，分享每天的路線。">
+  <meta property="og:title" content="環島日和｜台灣環島地圖與行程規劃">
   <meta property="og:image" content="https://gary1033.github.io/taiwan-loop/assets/hero.png">
   <link rel="icon" href="assets/logo.svg">
   <link rel="preload" as="image" href="assets/terrain.webp">
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="explorer.css">
-  <title>環島日和｜台灣五日行程規劃</title>
+  <link rel="stylesheet" href="travel.css">
+  <title>環島日和｜台灣環島地圖與行程規劃</title>
   <script src="vendor/leaflet/leaflet.js"></script>
   <script type="module" src="app.js"></script>
 </head>
@@ -25,6 +26,7 @@
     <nav class="sections" aria-label="規劃工具">
       <button data-action="itinerary" aria-pressed="true"><i data-icon="map"></i>我的行程</button>
       <button data-action="sights" aria-pressed="false"><i data-icon="compass"></i>挑選景點</button>
+      <button data-action="foods" aria-pressed="false"><i data-icon="utensils"></i>在地美食</button>
       <button data-action="stays" aria-pressed="false"><i data-icon="bed-double"></i>青年旅舍</button>
     </nav>
     <nav aria-label="行程工具">
@@ -51,7 +53,7 @@
       <div class="day-switch" id="days" aria-label="地圖顯示範圍"></div>
       <div class="attribution"><span>路線示意 · </span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · OSRM · <button data-action="sources">圖資來源</button></div>
     </section>
-    <aside id="panel" aria-label="五天行程">
+    <aside id="panel" aria-label="我的行程">
       <div class="loading">正在展開地圖…</div>
     </aside>
   </main>

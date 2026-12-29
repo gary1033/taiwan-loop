@@ -1,0 +1,218 @@
+/* Calendar and trip length */
+.set-duration{height:30px;padding:0 8px;gap:5px;border:1px solid #ffffff6e;border-radius:9px;background:#103d4d59;text-shadow:0 1px 3px #042c38aa}
+.set-duration:hover{background:#145465b3}
+.panel-title .date-title{gap:10px;min-width:0}
+.panel-title>div:last-child,.panel-title .edit-link{flex-shrink:0;white-space:nowrap}
+.day-row:has(.travel-date){height:auto;min-height:var(--row);padding-block:6px}
+.day-stats:has(.travel-date){flex-wrap:wrap;row-gap:3px}
+#panel:not(.detail) .day-row:has(.travel-date) .day-stats{white-space:normal}
+.day-stats>span,.day-name strong{white-space:nowrap}
+.date-shortcut{font-size:13px;color:var(--green-dark);background:var(--soft);padding:5px 9px;gap:5px;border-radius:8px;min-height:31px}
+.date-shortcut:hover{background:#d3ede8}
+.panel-title .date-shortcut:only-child{font-size:15px}
+.day-stats .travel-date{color:#274e60}
+.example-link{display:flex;gap:6px;align-items:center;justify-content:center;padding:12px 0 1px;font-size:13px;font-weight:650;color:#984317}
+.example-link:hover{text-decoration:underline}
+.shared-note>div{display:flex;gap:18px;margin-top:4px}
+.shared-note>div button{margin:0;min-height:26px}
+.pin.three-digits b{font-size:12px}
+.day-row:has(.day-meals){min-height:var(--row);height:auto;padding-block:9px}
+.day-row:has(.day-meals) .day-stats{margin-top:4px}
+.day-row img,.day-row>.icon{flex-shrink:0}
+.day-meals{color:#984317;display:flex;align-items:center;gap:5px;font-size:12px;line-height:1.4;margin-top:4px;font-weight:550}
+.day-meals span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.day-meals em{flex-shrink:0;font-style:normal;color:#994621;background:#fff2e6;padding-inline:5px;border-radius:5px}
+#move-list button{flex-wrap:wrap;gap:5px 8px}
+#move-list button span{display:inline-flex;align-items:center;gap:4px}
+#move-list small{color:#536873;margin-left:auto;white-space:nowrap}
+.schedule-modal{width:min(485px,calc(100vw - 28px));padding-top:21px;padding-bottom:19px}
+.schedule-modal .modal-head{margin-bottom:15px}
+.schedule-modal .field-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.schedule-modal fieldset{margin-top:14px}
+.schedule-modal .mode-options label{padding:9px 0}
+.schedule-modal label,.schedule-modal legend{font-size:14px}
+.schedule-modal legend{margin-bottom:7px}
+.schedule-modal .calendar-fields{margin-bottom:15px;border-bottom:1px solid var(--line);padding-bottom:9px}
+.duration-row,.duration-stepper,.calendar-caption,.preset-days,.keep-custom{display:flex;align-items:center}
+.duration-row{gap:14px}
+.duration-row label{font-size:15px}
+.duration-stepper{border:1px solid #cedddb;border-radius:10px;background:#f7fbfa;color:var(--green-dark);font-weight:650;gap:3px}
+.duration-stepper button{width:40px;min-height:38px;border-radius:9px;color:var(--green)}
+.duration-stepper button:hover:not(:disabled){background:#dfefed}
+.duration-stepper #trip-length{background:transparent;width:41px;min-height:34px;padding:0;margin:0;border:0;text-align:center;font-weight:750;color:var(--ink);font-size:18px;appearance:textfield}
+.duration-stepper input::-webkit-inner-spin-button,.duration-stepper input::-webkit-outer-spin-button{appearance:none}
+#nights-label{color:var(--muted);font-size:14px;white-space:nowrap}
+.preset-days{gap:7px;margin:12px 0 13px}
+.preset-days button{flex:1;border-radius:8px;min-height:32px;padding:3px;background:#f3f6f7;color:#465f6d;font-size:13px;white-space:nowrap}
+.preset-days button[aria-pressed=true],.preset-days button:hover{background:var(--green);color:white}
+.dates-grid label{min-width:0}
+.schedule-modal .dates-grid input[type=date]{min-width:0;min-height:42px;margin-top:6px;padding:6px 9px;font-weight:500;color:#223f52}
+.calendar-caption{font-size:12px;justify-content:space-between;gap:6px;color:#617783;margin-top:4px}
+.calendar-caption button{color:var(--green);font-size:13px;min-height:32px;white-space:nowrap}
+.keep-custom{gap:7px;margin:12px 0 0;color:var(--green-dark);line-height:1.45}
+.keep-custom input{accent-color:var(--green);width:17px;height:17px}
+.keep-custom[hidden]{display:none}
+.schedule-modal .note.warning{color:#924118}
+.schedule-modal .wide-action{margin-top:12px}
+.schedule-modal #hint,.schedule-modal .note{line-height:1.5}
+.schedule-modal .preview{margin-top:11px;line-height:1.55}
+.day-switch.many-days{width:max-content;max-width:calc(100% - var(--panel) - var(--gap) - 42px)}
+.expanded .day-switch.many-days{max-width:calc(100% - 28px)}
+.day-switch button{flex-shrink:0}
+.day-rail{display:flex;position:relative;min-width:0;gap:2px;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:none;scroll-snap-type:x proximity}
+.day-rail button{scroll-snap-align:start}
+.day-rail button[aria-pressed=true]{background:var(--accent)}
+.day-jump{display:flex;align-items:center;position:relative;color:var(--green);cursor:pointer;flex-shrink:0;gap:4px;padding:0 6px 0 11px;margin-left:3px;border-left:1px solid #dbe6e8}
+.day-jump .icon{display:block}
+.day-jump #jump-day{opacity:0;position:absolute;inset:0;min-height:0;height:100%;margin:0;width:100%;padding:0;cursor:pointer}
+.day-jump:focus-within{outline:2px solid var(--green);border-radius:8px}
+
+/* Local food and scheduling a meal */
+.dining.discovering{--pin:#b45826}
+.dining .sections [aria-pressed=true],.dining .candidate-name:hover{color:#aa4c1c}
+.dining .sections [aria-pressed=true]:after{background:var(--pin)}
+.dining .place-add,.day-add [data-action=foods]{color:#a74616;background:#fff0e5}
+.dining .place-add:not(:disabled):hover,.day-add [data-action=foods]:hover{background:#ffdcc3;color:#923800}
+.dining .place-add.included{color:var(--green-dark);background:var(--soft)}
+.dining .anchor-scroll button[aria-pressed=true]{background:var(--pin);border-color:var(--pin)}
+.dish-picker{display:flex;align-items:center;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#f8e3d4 transparent;gap:7px;padding:3px 0 4px;margin-top:4px}
+.dish-picker button{font-size:13px;min-height:30px;white-space:nowrap;color:#a54b1c;background:#fff3e9;border-radius:8px;gap:4px;padding:4px 11px}
+.dish-picker button[aria-pressed=true],.dish-picker button:hover{background:var(--pin);color:white}
+.dining .candidate-desc .dish-name,.food-feature,.meal-field,.planned-food{display:flex;align-items:center}
+.dining .candidate-desc .dish-name{color:#984317;font-size:14px;font-weight:650;gap:6px;overflow-wrap:anywhere}
+.food-feature{color:#a14a1b;gap:10px;font-size:16px;line-height:1.5;margin:2px 0 10px}
+.food-content .tag-list span{background:#fff1e5;color:#a44714}
+.hours-row{display:block}
+.current-hours{color:#046862;font-weight:650}
+.rest-day,.candidate-desc .rest-day,.day-meals .rest-alert{display:block;color:#933b17;font-weight:650;font-size:12px;line-height:1.6;border-radius:6px;padding:3px 6px;background:#fff2dd;width:fit-content;margin-top:5px}
+.day-meals .rest-alert{margin-top:0;font-size:11px;padding:0 4px}
+.food-content .meal-field{display:flex;margin-top:12px;gap:6px;padding:10px 13px;border-radius:10px;background:#fff5ec;color:#8e3b11;font-size:14px;font-weight:650}
+.food-content .meal-field select,.planned-food .meal-field select{font-weight:600;height:36px;min-height:32px;width:fit-content;padding:3px 8px;margin:0;cursor:pointer;font-size:14px;background:#fff;border:1px solid #edd7c6;border-radius:9px}
+.food-content .meal-field select{margin-left:auto}
+.food-content .meal-field+#menu-detail{margin-top:12px}
+.planned-food{margin:7px 0 4px;gap:7px;color:#934617;font-size:13px;flex-wrap:wrap}
+.planned-food .meal-field{gap:6px}
+.planned-food .meal-field select{font-size:13px;padding:3px 4px;height:33px}
+.timeline li:has(.planned-food)>b{background:#b55824}
+.stop-actions button[data-action=foods]{color:#a14a1b}
+.day-add{gap:7px}
+.day-add .edit-all{font-size:13px;gap:4px;min-width:0;padding:0 5px}
+.day-add [data-action=foods]{background:#fff0e5;color:#a74616}
+.day-add [data-action=foods]:hover{background:#ffdcc3}
+@media (min-width:851px){
+  body:has(.many-days) .map-controls{bottom:101px}
+  .hero:has(.long-summary){padding-inline:16px}
+  .long-summary{font-size:13px}
+  .long-summary span+span:before{margin:0 2px 0 4px}
+}
+@media (min-width:851px) and (max-width:1380px), (min-width:851px) and (max-height:780px){
+  .panel-title{padding-inline:16px}
+  .panel-title .date-shortcut:only-child{font-size:13px;padding-inline:7px;gap:4px}
+  .day-row:has(.travel-date) .day-stats svg{display:none}
+  .day-row:has(.travel-date){gap:10px}
+  .day-row:has(.travel-date) .day-name strong{font-size:16px}
+}
+@media (min-width:851px) and (max-width:1110px){
+  .site-header{padding-inline:18px}
+  .site-header .sections{margin-left:23px;gap:14px}
+  .site-header .sections button{font-size:14px;gap:5px;padding-inline:1px}
+  .site-header nav:not(.sections){gap:13px}
+  .site-header .sections svg{width:17px}
+}
+@media (min-width:851px) and (max-width:930px){
+  .site-header .sections{gap:12px;margin-left:15px}
+  .site-header .sections svg,.site-header .wide{display:none}
+}
+@media (max-width:850px){
+  .pin.three-digits b{font-size:10px}
+  .day-meals{font-size:11.5px}
+  .day-switch.many-days,.expanded .day-switch.many-days{max-width:calc(100% - 20px)}
+  .day-rail{gap:0}
+  .day-switch .day-jump .icon{display:block}
+  .day-switch .day-jump{padding:0 4px 0 7px;gap:2px}
+  .site-header .sections button{font-size:14px;gap:5px}
+  .site-header .sections .icon{width:16px;height:16px}
+  .set-duration{height:28px;padding:0 6px}
+  .day-row:has(.travel-date){height:auto;min-height:var(--row);padding:6px 0}
+  .day-stats:has(.travel-date){gap:5px;flex-wrap:wrap;line-height:1.4}
+  .schedule-modal{padding:18px}
+  .schedule-modal .duration-row{gap:11px}
+  .schedule-modal .dates-grid input[type=date]{font-size:14px;padding:6px}
+  .schedule-modal .mode-options label{font-size:13px}
+  .dish-picker{margin:3px 0 0}
+  .dish-picker button{padding-inline:9px}
+}
+@media (max-width:380px){
+  .site-header .sections button{font-size:13px;gap:3px}
+  .site-header .sections .icon{width:14px;height:14px}
+  .date-title h2{font-size:16px}
+  .panel-title .date-title{gap:5px}
+  .date-shortcut{padding-inline:6px;font-size:12px;gap:4px}
+  .panel-title .date-shortcut:only-child{font-size:13px}
+  .panel-title{padding-inline:12px}
+  .duration-stepper button{width:33px}
+  #nights-label{font-size:12px}
+  .duration-stepper #trip-length{width:34px}
+  .schedule-modal .duration-row{gap:7px}
+  .schedule-modal{padding:15px}
+  .schedule-modal .dates-grid input[type=date]{font-size:13px;padding:4px}
+  .calendar-caption{font-size:11px}
+  .calendar-caption button{font-size:12px}
+  .preset-days{gap:4px}
+  .preset-days button{font-size:12px}
+  .set-duration{gap:3px;padding-inline:4px}
+  .day-add .edit-all{font-size:12px;gap:3px}
+  .day-add .edit-all svg{width:14px}
+  .day-stats:has(.travel-date) svg{display:none}
+}
+@media (max-width:345px){
+  .site-header .sections .icon,.set-duration .icon:last-child,.day-add .edit-all svg{display:none}
+  .date-title .date-shortcut .icon{display:none}
+  .summary{font-size:10.5px}
+  .panel-title .round{width:29px;margin-right:2px}
+}
+
+
+/* Keep the day picker usable when the calendar is wider than the map. */
+.day-stats>span{display:inline-flex;align-items:center;gap:5px}
+.day-row:has(.travel-date) .day-stats{font-size:13px;gap:4px}
+.day-stats:has(.travel-date) i{margin:0 2px}
+.day-row:has(.travel-date) .day-stats .icon{width:14px}
+.schedule-modal{scroll-padding-bottom:75px}
+.schedule-modal [type=submit]{position:sticky;z-index:3;bottom:0;box-shadow:0 15px 0 14px white,0 -7px 10px #ffffffef}
+.schedule-modal [type=submit]:disabled{background:#bdcccf;color:#334f59;opacity:1}
+.place-modal:has(.food-content){scroll-padding-bottom:69px}
+.food-content [data-action=include]{position:sticky;bottom:0;box-shadow:0 12px 0 11px white,0 -6px 10px #ffffffe0}
+.duration-stepper:focus-within{border-color:var(--green);box-shadow:0 0 0 2px #09786825}
+.duration-stepper #trip-length:focus-visible{outline:0}
+.other-day{padding:14px 16px;background:#eff8f6;border-radius:14px;margin-top:16px}
+.other-day b{display:flex;gap:6px;align-items:center;font-size:15px;flex-wrap:wrap;line-height:1.55}
+.other-day p{font-size:14px;margin-top:6px}
+.other-day .wide-action{margin-top:10px}
+@media (max-width:1250px){
+  .day-stats:has(.travel-date) .icon:last-of-type{display:none}
+  .day-row:has(.travel-date) .day-stats{font-size:12.5px}
+}
+@media (max-width:850px){
+  .day-rail button,.lodging .day-rail button{padding-inline:0;flex-basis:25%}
+  .many-days{width:calc(100% - 20px);max-width:485px}
+  .day-switch.many-days{max-width:min(485px,calc(100% - 20px))}
+  .day-switch.many-days .day-rail{flex:1}
+  .day-switch.triple-days .day-rail button{flex-basis:33.333%}
+  .day-row:has(.travel-date) .day-stats{gap:5px}
+  .schedule-modal{max-height:94dvh}
+  .schedule-modal .note,.schedule-modal #hint{margin-top:7px}
+}
+@media (max-width:390px){
+  .date-shortcut:only-child svg{display:none}
+  .day-row:has(.travel-date) .day-stats{font-size:12px;gap:4px}
+  .day-stats:has(.travel-date) i{margin:0 1px}
+}
+@media (max-width:360px){
+  .day-row:has(.travel-date) .day-stats{gap:3px;font-size:11px}
+  .day-switch.many-days .day-rail button{flex-basis:33.333%}
+  .day-switch.triple-days .day-rail button{flex-basis:50%}
+  .panel-title .date-shortcut:only-child{font-size:12px;font-weight:600}
+  .panel-title .edit-link{font-size:13px}
+  .schedule-modal .preset-days button{min-height:29px}
+}

@@ -1,9 +1,13 @@
+import {dishPicker,mealField,menuDetail,restNote} from './food-ui.js'
+import {calendarFields,scheduleFooter,bindSchedule} from './schedule.js'
+import {durationText,rangeText,mealLabels,setMeal,removeMeal,maxVisits,weeklyRest} from './calendar.js'
 import {Atlas} from './atlas.js'
 import {modes,cityNames,defaults,setup,get,plan,describe,valid,navigation,distance,decode,encode,restore} from './planner.js'
 import {buildIndex,search,browse,insertion,counties} from './discover.js'
 import {pageSize,explorerPanel,summary,resultList,pointInfo,guideDetail,facilityForm} from './explorer.js'
 import {esc,icon,btn,link,dateText,routeTitle,dayBadge,metric,trim} from './ui.js'
 import {nightKey,nightPanel,totals} from './nights.js'
+import {foodWeek} from './sample.js'
 
 const $=id=>document.getElementById(id)
 const panel=$('panel'), modal=$('modal')
@@ -20,7 +24,7 @@ let trip,days,atlas,active=-1,editing=false,undo=null,toastTimeout,shared=false
 let directory,view=null
 const favoriteKey='taiwan-loop.favorites.1'
 const favorites=new Set([safeRead(favoriteKey,[])].flat().filter(id=>typeof id==='string'))
-const checks=['確認沿途天氣與海岸風浪','查看蘇花、南迴路況或台鐵班次','訂好四晚住宿，確認入住時間','確認車況、票券和轉乘時間','帶齊證件、健保卡及常用藥','準備飲水、防曬、雨具與行動電源','把行程連結傳給同行旅伴']
+const checks=['確認沿途天氣與海岸風浪','查看蘇花、南迴路況或台鐵班次','確認住宿及入住時間','確認車況、票券和轉乘時間','帶齊證件、健保卡及常用藥','準備飲水、防曬、雨具與行動電源','把行程連結傳給同行旅伴']
 const ticked=new Set([safeRead('tw-packing',[])].flat().filter(Number.isInteger))
 function notify(message){
   clearTimeout(toastTimeout)
@@ -29,13 +33,16 @@ function notify(message){
   toastTimeout=setTimeout(()=>$('toast').classList.remove('on'),3600)
 }
 function loadTrip(){
+  clearTimeout(toastTimeout)
+  $('toast').classList.remove('on')
   const saved=restore(safeRead(key,null))
-  const hasLink=location.hash.startsWith('#trip=')
-  const incoming=hasLink?decode(location.hash.slice(6)):null
+  const sample=location.hash==='#food-week'
+  const hasLink=sample||location.hash.startsWith('#trip=')
+  const incoming=sample?restore(foodWeek()):hasLink?decode(location.hash.slice(6)):null
   if(hasLink&&!incoming)notify('這個分享連結不完整，已載入本機行程。')
   shared=!!incoming
   const source=incoming??saved
-  if(source?.missing)notify('部分青旅已不在名單，保留原景點，請重新選住宿。')
+  if(source?.missing)notify('有美食或旅宿已不在清單，其餘行程已保留，請再核對。')
   trip=source?.trip??plan({...defaults})
 }
 function commit(t,msg,redraw=true){
@@ -49,16 +56,24 @@ function commit(t,msg,redraw=true){
   if(!ok)notify('瀏覽器限制本機儲存，請複製分享連結保留行程。')
   else if(msg)notify(msg)
 }
+function foodSummary(day){
+  const foods=day.stops.map(get).filter(p=>p.food)
+  if(!foods.length)return ''
+  const labels=foods.map(p=>(day.meals[p.id]?mealLabels[day.meals[p.id]]+' · ':'')+p.name)
+  const check=foods.some(p=>weeklyRest(p,day.date))?'<em class="rest-alert">留意公休</em>':''
+  return `<span class="day-meals" title="${esc(labels.join('、'))}">${icon('utensils',14)}<span>${esc(labels[0])}</span>${foods.length>1?'<em>另 '+(foods.length-1)+' 間</em>':''}${check}</span>`
+}
 function overview(){
   const total=days.reduce((n,d)=>n+d.km,0)
   const count=new Set(days.flatMap(d=>d.stops)).size
   const round=trip.end===-1||trip.start===trip.end
   const direction=trip.dir===1?'順時針':'逆時針'
-  const title=round?'台灣環島五日遊':'台灣五日遊'
-  const configDate=trip.date?dateText(days[0].date)+' 出發':'每日行程'
+  const title=round?'台灣環島地圖':'台灣旅行地圖'
+  const nights=days.length-1
+  const period=rangeText(trip.date,days.length)
   panel.innerHTML=`<section class="hero">
     <h1>${title}</h1>
-    <div class="summary"><span>${icon('calendar-days',16)}5 天 4 夜</span><span>${icon('route',16)}約 ${total.toLocaleString()} km</span><span>${icon('map-pin',16)}${count} 站</span></div>
+    <div class="summary${days.length>=100?' long-summary':''}"><span><button class="set-duration" data-action="settings-duration" aria-label="更改旅行天數和日期">${icon('calendar-days',16)}${durationText(days.length)}${icon('chevron-down',13)}</button></span><span>${icon('route',16)}約 ${total.toLocaleString()} km</span><span>${icon('map-pin',16)}${count} 站</span></div>
   </section>
   <div class="choices">
     ${chip('settings-start','map-pin',cityNames[trip.start]+'出發')}
@@ -66,7 +81,7 @@ function overview(){
     ${chip('settings-mode',modeName()==='混搭'?'route':modes[trip.mode].icon,modeName())}
   </div>
   <div class="panel-title">
-    <h2>${configDate}</h2>
+    <div class="date-title">${trip.date?'':'<h2>每日行程</h2>'}<button data-action="settings-date" class="date-shortcut">${icon('calendar-days',15)}${period}</button></div>
     <div>${undo?btn('undo','復原上次修改','undo-2'):''}<button class="edit-link" data-action="settings">${icon('sliders-horizontal',17)}行程設定</button></div>
   </div>
   <div class="day-list">
@@ -74,15 +89,17 @@ function overview(){
       <img alt="" src="assets/${d.photo}.jpg">
       <span class="day-copy">
         <span class="day-name">${dayBadge(d)} <strong>${routeTitle(d)}</strong></span>
-        <span class="day-stats">${icon(modes[d.mode].icon,16)}${d.km} km <i></i>${icon('clock-3',15)}${duration(d.min)}</span>
+        <span class="day-stats">${d.date?'<span class="travel-date">'+dateText(d.date)+'</span><i></i>':''}<span>${icon(modes[d.mode].icon,16)}${d.km} km</span><i></i><span>${icon('clock-3',15)}${duration(d.min)}</span></span>
+        ${foodSummary(d)}
         ${d.stay?`<span class="stay-name">${icon('bed-double',14)}${esc(trim(get(d.stay).name,13))}</span>`:''}
       </span>
       ${icon('chevron-right',20)}
     </button>`).join('')}
   </div>
-  <div class="overview-buttons"><button data-action="edit" class="edit-all">${icon('pencil-line')}編排景點</button>
-  <button data-action="nights" class="edit-all">${icon('bed-double')}住宿 ${days.filter(d=>d.stay).length}/4 晚</button></div>
-  ${trip.days.some(d=>d.mode==='bike')?'<p class="mode-note">五天騎完全島強度高，建議縮短路程或分段搭火車。</p>':''}`
+  <div class="overview-buttons"><button data-action="edit" class="edit-all">${icon('pencil-line')}編排行程</button>
+  ${nights?`<button data-action="nights" class="edit-all">${icon('bed-double')}住宿 ${days.filter(d=>d.stay).length}/${nights} 晚</button>`:`<button data-action="foods" class="edit-all">${icon('utensils')}挑選美食</button>`}</div>
+  ${days.some(d=>d.min>480||d.mode==='bike'&&d.km>100)?'<p class="mode-note">部分天數移動時間較長，可增加天數或分段搭火車。</p>':''}
+  ${shared?'':`<a href="#food-week" class="example-link">${icon('utensils',15)}試看七天美食行程${icon('chevron-right',16)}</a>`}`
 }
 function detail(){
   const d=days[active], mode=modes[d.mode]
@@ -98,40 +115,62 @@ function detail(){
   panel.innerHTML=`
     <div class="detail-head">
       <button class="back" data-action="home">${icon('chevron-left')}全程總覽</button>
-      <div>${undo?btn('undo','復原上次修改','undo-2'):''}<button class="edit-link" data-action="edit">${icon(editing?'check':'pencil-line',16)}${editing?'完成編輯':'編輯景點'}</button></div>
+      <div>${undo?btn('undo','復原上次修改','undo-2'):''}<button class="edit-link" data-action="edit">${icon(editing?'check':'pencil-line',16)}${editing?'完成編輯':'編輯行程'}</button></div>
     </div>
     <div class="day-heading">${dayBadge(d)}<h2>${routeTitle(d)}</h2><small>${dateText(d.date)}</small></div>
     <div class="day-facts">${chip('day-mode',mode.icon,mode.label)}<span>約 ${d.km} km</span><span>${icon('clock-3',15)}${duration(d.min)}</span></div>
-    ${editing?'<div class="editing-hint">用上下箭頭調整順序，或把景點移到其他天。</div>':''}
+    ${editing?'<div class="editing-hint">用上下箭頭調整順序，或把景點和美食移到其他天。</div>':''}
     <ol class="timeline" style="--accent:${d.color}">
     ${d.stops.map((id,j)=>{
       const p=get(id), count=trip.days[active].via.length
       const end=j===d.stops.length-1, intermediate=j>0&&j<=count, arrival=j===count+1
-      const label=!j?'出發':end?(active===4?'終點':p.hostel?'住宿':'抵達點'):''
+      const label=!j?'出發':end?(d.last?'終點':p.hostel?'住宿':'抵達點'):''
       const tools=intermediate&&editing?`<div class="row-tools">
         ${btn('up','往前移','arrow-up',j===1?'disabled':'')}${btn('down','往後移','arrow-down',j===count?'disabled':'')}
-        <button class="move" data-action="move">換天</button>${btn('remove','移除此站','trash-2')}
+        ${days.length>1?'<button class="move" data-action="move">換天</button>':''}${btn('remove','移除此站','trash-2')}
       </div>`:''
       return `<li data-index="${j}"><b>${j+1}</b><div>
         <button class="spot" data-action="point"><strong>${esc(p.name)}</strong>${label?'<small>'+label+'</small>':''}</button>
+        ${p.food?`<div class="planned-food">${mealField(id,d.meals[id],true)}<span>${p.dishes.map(esc).join('、')}</span></div>${restNote(p,d.date)}`:''}
         ${!editing&&p.note?'<p>'+esc(p.note)+'</p>':''}
         ${p.hostel?`<p>${esc(p.area+p.street)}</p>`:''}
         ${tools}
         <div class="stop-actions">
           ${!editing?`<button data-action="nearby" data-id="${esc(id)}">${icon('compass',15)}附近景點</button>`:''}
-          ${arrival&&active<4?`<button data-action="overnight">${icon('flag',14)}更換抵達點</button>`:''}
+          ${!editing?`<button data-action="foods" data-id="${esc(id)}">${icon('utensils',15)}附近美食</button>`:''}
+          ${arrival&&!d.last?`<button data-action="overnight">${icon('flag',14)}更換抵達點</button>`:''}
           ${end&&p.hostel?'<button data-action="drop-stay">移除住宿</button>':''}
         </div>
-        </div>${!editing||!intermediate?btn('point',p.hostel?'住宿資訊':'景點資訊','chevron-right'):''}</li>`
+        </div>${!editing||!intermediate?btn('point',p.hostel?'住宿資訊':p.food?'美食資訊':'景點資訊','chevron-right'):''}</li>`
     }).join('')}
     </ol>
-    <div class="overview-buttons"><button class="edit-all add" data-action="add" ${trip.days[active].via.length>=12?'disabled':''}>${icon('plus',18)}${trip.days[active].via.length>=12?'已達 12 站':'挑選景點'}</button>
-      ${active<4?`<button class="edit-all add" data-action="stays">${icon('bed-double',18)}${d.stay?'更換青旅':'挑選青旅'}</button>`:''}</div>
+    <div class="overview-buttons day-add">
+      <button class="edit-all add" data-action="add" ${isFull()?'disabled':''}>${icon('plus',16)}${isFull()?'已達上限':'挑選景點'}</button>
+      <button class="edit-all add" data-action="foods" ${isFull()?'disabled':''}>${icon('utensils',16)}挑選美食</button>
+      ${!d.last?`<button class="edit-all add" data-action="stays">${icon('bed-double',16)}${d.stay?'更換青旅':'挑選青旅'}</button>`:''}</div>
     ${d.stay?'<p class="mode-note">已排入住宿，請另向業者確認訂房。</p>':''}
     <div class="nav-links">${navLinks.join('')}</div>
     <p class="mode-note">${mode.hint} 移動時間不含停留。${link(d.mode==='rail'?trainURL:roadURL,d.mode==='rail'?'查詢台鐵班次':'查詢即時路況')}</p>
     <div class="pager"><button data-day="${active-1}" ${!active?'disabled':''}>${icon('chevron-left')}前一天</button>
-    <button data-day="${active+1}" ${active===4?'disabled':''}>下一天${icon('chevron-right')}</button></div>`
+    <button data-day="${active+1}" ${d.last?'disabled':''}>下一天${icon('chevron-right')}</button></div>`
+}
+function drawDays(night){
+  const box=$('days')
+  const entries=night?days.slice(0,-1):days
+  const name=d=>night?'第 '+(d.i+1)+' 晚':'Day '+(d.i+1)
+  const long=entries.length>5
+  const buttons=entries.map(d=>`<button style="--accent:${d.color}" data-day="${d.i}" aria-pressed="${active===d.i}" title="${name(d)} ${dateText(d.date)} ${esc(get(d.to).name)}">${night&&d.stay?icon('check',13):'<i></i>'}${name(d)}</button>`).join('')
+  const all=`<button data-day="-1" aria-pressed="${active===-1}">${icon('map',16)}全程</button>`
+  box.classList.toggle('many-days',long)
+  box.classList.toggle('triple-days',entries.length>=100)
+  if(!long){box.innerHTML=all+buttons;return}
+  const options=entries.map(d=>`<option value="${d.i}" ${d.i===active?'selected':''}>${name(d)}　${dateText(d.date)} ${esc(get(d.from).city)} → ${esc(get(d.to).city)}</option>`).join('')
+  box.innerHTML=all+`<div class="day-rail">${buttons}</div><label class="day-jump">${icon('calendar-days',17)}${icon('chevron-down',12)}
+    <select aria-label="快速跳到指定${night?'晚':'天'}" id="jump-day"><option value="" disabled ${active<0?'selected':''}>選擇日期</option>${options}</select></label>`
+  const rail=box.querySelector('.day-rail')
+  const button=rail.querySelector('[aria-pressed=true]')
+  if(button)rail.scrollLeft=button.offsetLeft+(button.offsetWidth-rail.clientWidth)/2
+  $('jump-day').onchange=e=>rail.querySelector('[data-day="'+e.target.value+'"]')?.click()
 }
 function render(refit=true){
   days=describe(trip)
@@ -139,20 +178,27 @@ function render(refit=true){
   const night=view?.type==='stays'
   document.body.classList.toggle('discovering',!!view)
   document.body.classList.toggle('lodging',night)
+  document.body.classList.toggle('dining',view?.type==='foods')
+  const staysTab=document.querySelector('.sections [data-action=stays]')
+  staysTab.disabled=days.length===1
+  staysTab.title=staysTab.disabled?'一日遊沒有住宿，可在行程設定增加天數':'挑選青年旅舍'
   for(const item of document.querySelectorAll('.sections button')){
     item.setAttribute('aria-pressed',item.dataset.action===(view?.type??'itinerary'))
   }
   panel.classList.toggle('detail',active>=0&&!view)
   panel.classList.toggle('explore',!!view)
-  panel.setAttribute('aria-label',view?(night?'挑選住宿':'挑選景點'):'五天行程')
-  $('days').innerHTML=`<button data-day="-1" aria-pressed="${active===-1}">${icon('map',16)}全程</button>`+days.slice(0,night?4:5).map(d=>`<button style="--accent:${d.color}" data-day="${d.i}" aria-pressed="${active===d.i}">${night&&d.stay?icon('check',13):'<i></i>'}${night?'第 '+(d.i+1)+' 晚':'Day '+(d.i+1)}</button>`).join('')
+  panel.setAttribute('aria-label',view?(night?'挑選住宿':view.type==='foods'?'挑選美食':'挑選景點'):'我的行程')
+  drawDays(night)
   if(view)showBrowser(refit)
   else{
     if(active<0)overview()
     else detail()
     atlas.show(days,active,refit)
   }
-  if(shared)panel.insertAdjacentHTML('afterbegin','<div class="shared-note">分享副本只會更新網址。請複製新連結保存修改。<button data-action="original">回我的行程</button></div>')
+  if(shared){
+    const note=location.hash==='#food-week'?'七天美食範例 · 12 間店與 6 晚住宿候選，尚未訂房。':'這是分享副本，修改只會更新網址。'
+    panel.insertAdjacentHTML('afterbegin',`<div class="shared-note">${note}<div><button data-action="save-copy">存為我的行程</button><button data-action="original">回我的行程</button></div></div>`)
+  }
   panel.scrollTop=scroll
 }
 function select(i,edit=false){
@@ -177,6 +223,7 @@ function settings(onlyDay=false,focus=''){
   const mode=onlyDay?days[active].mode:trip.mode
   popup(onlyDay?'第 '+(active+1)+' 天的交通方式':'行程設定',`
   <form id="settings">
+  ${onlyDay?'':calendarFields(trip)}
   ${onlyDay?'':`<div class="field-grid">
    <label>出發地<select name="start">${cityOptions(trip.start)}</select></label>
    <label>終點<select name="end"><option value="-1">回到出發地</option>${cityOptions(trip.end)}</select></label>
@@ -187,42 +234,29 @@ function settings(onlyDay=false,focus=''){
   </div></fieldset>`}
   <fieldset><legend>${onlyDay?'':'主要'}交通方式</legend>${modeOptions(mode)}</fieldset>
   <p id="hint">${modes[mode].hint}</p>
-  ${onlyDay?'':`<label class="date-input">出發日期 <span>選填</span><input type="date" name="date" value="${esc(trip.date)}" max="9999-12-26"></label>
-  <p class="preview" id="preview"></p>
-  <p class="note" id="planNote"></p>`}
+  ${onlyDay?'':scheduleFooter}
   <button type="submit" class="primary wide-action">${onlyDay?'套用至當天':'套用設定'}</button></form>`)
   const form=$('settings')
-  const config=()=>{const o=Object.fromEntries(new FormData(form)); return {...o,start:+o.start,end:+o.end,dir:+o.dir}}
-  function update(){
-    const c=config()
-    $('hint').textContent=modes[c.mode].hint
-    if(onlyDay)return
-    const replace=['start','end','dir','mode'].some(k=>trip[k]!==c[k])
-    const route=replace?plan(c):trip
-    const names=[get(route.from).city,...route.days.map(d=>get(d.stay??d.to).city)]
-    $('preview').textContent=names.join(' → ')
-    $('planNote').textContent=(c.end!==-1&&c.end!==c.start?'起訖不同，沿選定方向排五天單程。':'')+(replace?'重排行程會取代自選景點和四晚住宿，可復原上一次變更。':'改日期會保留景點與住宿。各天可另選交通方式。')
-    form.querySelector('[type=submit]').textContent=replace?'重新規劃五天':'套用設定'
-  }
-  form.onchange=update
-  if(!onlyDay)update()
-  if(focus)form.querySelector('[name='+focus+']'+(focus==='start'?'':':checked'))?.focus()
-  form.onsubmit=e=>{
-    e.preventDefault()
-    const c=config()
-    modal.close()
-    if(onlyDay){
+  if(onlyDay){
+    form.onchange=()=>{$('hint').textContent=modes[form.elements.mode.value].hint}
+    form.onsubmit=e=>{
+      e.preventDefault()
       const t=copyTrip(trip)
-      t.days[active].mode=c.mode
+      t.days[active].mode=form.elements.mode.value
+      modal.close()
       commit(t,'已更新當天的交通方式')
-    }else{
-      const reset=['start','end','dir','mode'].some(k=>trip[k]!==c[k])
-      active=-1;editing=false;panel.scrollTop=0
-      commit(reset?plan(c):{...trip,date:c.date},reset?'已重新規劃五天行程':'設定已儲存')
     }
+    return
   }
+  modal.classList.add('schedule-modal')
+  bindSchedule(form,trip,(value,replan,resized)=>{
+    modal.close()
+    active=-1;editing=false;view=null;panel.scrollTop=0
+    commit(value,replan?'已重新規劃 '+value.days.length+' 天行程':resized?'已調整天數，請核對各站和住宿日期':'設定已儲存')
+  })
+  if(focus)form.querySelector('[name='+focus+']'+(['dir','mode'].includes(focus)?':checked':''))?.focus({preventScroll:true})
 }
-function isFull(i=active){return trip.days[i].via.length>=12}
+function isFull(i=active){return trip.days[i].via.length>=maxVisits}
 function present(d,id){
   const item=directory.byId.get(id)
   return d.stops.some(stop=>directory.byId.get(stop)===item)
@@ -233,6 +267,11 @@ function showPoint(i,id){
   const info=pointInfo(p,day,directory.byId.get(id),favorites,view,isFull(i),present(day,id))
   popup(esc(p.name),info,'place-modal')
   if(p.guide)guideDetail(p,$('guide-detail'))
+  if(p.food&&$('menu-detail'))menuDetail(p,$('menu-detail'),day.date)
+  if(p.food&&$('meal-slot'))$('meal-slot').onchange=e=>{
+    const {after}=insertion(day,id,+e.target.value)
+    modal.querySelector('.insert-hint').textContent='預計排在'+get(after).name+'之後，可再調整。'
+  }
 }
 function chooseCity(name,lat,lon){
   const scope=name==='恆春'?'屏東縣':counties.find(c=>c.startsWith(name))
@@ -243,15 +282,16 @@ function chooseCity(name,lat,lon){
 }
 function explore(type,i=active,scope='route',town=''){
   const night=type==='stays'
-  if(i<0||night&&i>=4){
-    const open=night?days.find(d=>d.i<4&&!d.stay):days[0]
+  if(night&&days.length===1){notify('一日遊沒有過夜。可在行程設定增加天數。');return}
+  if(i<0||night&&i>=days.length-1){
+    const open=night?days.find(d=>!d.last&&!d.stay):days[0]
     i=open?.i??0
   }
   modal.close()
   contract()
   active=i
   editing=false
-  view={type,scope,town,filter:'',features:[],q:'',page:0,saved:false,added:new Set()}
+  view={type,scope,town,dish:'',filter:'',features:[],q:'',page:0,saved:false,added:new Set()}
   render()
   panel.scrollTop=0
 }
@@ -262,6 +302,7 @@ function showBrowser(refit){
   const field=$('find')
   field.oninput=()=>{
     view.q=field.value
+    view.dish=''
     view.page=0
     updateResults()
     panel.scrollTop=0
@@ -274,6 +315,7 @@ function showBrowser(refit){
   updateResults(refit)
 }
 function changeOptions(options){
+  if(['scope','town','saved','filter'].some(key=>Object.hasOwn(options,key)))view.dish=''
   Object.assign(view,{page:0},options)
   render()
   panel.scrollTop=0
@@ -306,6 +348,10 @@ function updateResults(refit=true){
   const {rows,wider}=browse(directory,d,view,favorites)
   view.page=Math.max(0,Math.min(view.page,Math.ceil(rows.length/pageSize)-1))
   const page=rows.slice(view.page*pageSize,(view.page+1)*pageSize)
+  if($('dish-choices')){
+    const group=view.dish?search(directory,d,{...view,dish:''},favorites):rows
+    $('dish-choices').innerHTML=dishPicker(group,view,d)
+  }
   $('found').innerHTML=summary(view,d,rows.length,wider)
   $('matches').innerHTML=resultList(page,rows.length,view,d,favorites,isFull(),days,directory,wider)
   const local=(view.scope==='route'&&!view.q.trim()&&!view.saved)
@@ -327,24 +373,36 @@ function toggleBookmark(el){
   if(!ok)notify('瀏覽器限制本機儲存，收藏只會保留在這個分頁。')
   else if(!modal.open)notify(marked?'已加入本機收藏':'已取消收藏')
 }
-function addVisit(id,confirmed=false){
+function addVisit(id,confirmed=false,slot=0){
   const d=days[active],p=get(id)
   if(!p||p.hostel||isFull()||present(d,id))return
-  const {index,after,extra}=insertion(d,id)
+  const {index,after,extra}=insertion(d,id,slot)
   if(extra>45&&!confirmed){
-    return popup('這一站離原路線較遠',`<p>${esc(p.name)}會讓第 ${active+1} 天多繞約 ${metric(extra)}（依直線估計）。可改選其他天，或先加入再調整順序。</p>
-      <button class="primary wide-action" data-action="add-far" data-id="${esc(id)}">加入第 ${active+1} 天</button>
+    const alternative=days.filter(day=>day.i!==active&&!isFull(day.i)&&!present(day,id))
+      .map(day=>({day,...insertion(day,id,slot)}))
+      .filter(other=>other.extra+10<extra).sort((a,b)=>a.extra-b.extra)[0]
+    const best=alternative?.day
+    const offer=best?`<div class="other-day">
+        <b>${dayBadge(best)} ${dateText(best.date)} ${routeTitle(best)}</b>
+        <p>排在${esc(get(alternative.after).name)}之後，估計多繞 ${metric(alternative.extra)}。</p>
+        ${restNote(p,best.date)}
+        <button class="primary wide-action" data-action="add-nearer" data-when="${best.i}" data-slot="${slot}" data-id="${esc(id)}">改加到第 ${best.i+1} 天${slot?' · '+mealLabels[slot]:''}</button>
+      </div>`:''
+    return popup('這一站離原路線較遠',`<p>${esc(p.name)}排在第 ${active+1} 天會多繞約 ${metric(extra)}。距離依直線估算，請再確認實際路線。</p>
+      ${offer}
+      <button class="${best?'sub-action':'primary wide-action'}" data-action="add-far" data-slot="${slot}" data-id="${esc(id)}">仍加入第 ${active+1} 天</button>
       <button class="sub-action" data-action="close">繼續挑選</button>`)
   }
   const t=copyTrip(trip)
   t.days[active].via.splice(index,0,id)
+  if(p.food)setMeal(t.days[active],id,slot)
   view.added.add(id)
   modal.close()
   commit(t,'已排在'+trim(get(after).name,9)+'之後，可至行程調序')
 }
 function chooseStay(id,confirmed=false){
   const d=days[active],p=get(id)
-  if(!p?.hostel||d.i>=4||d.stay===id)return
+  if(!p?.hostel||d.last||d.stay===id)return
   const km=distance(d.base,id)
   if(!confirmed&&(d.stay||km>15)){
     const message=d.stay?'將取代原選的'+esc(get(d.stay).name)+'。':''
@@ -390,19 +448,22 @@ function changeArrival(){
   update()
 }
 function movePoint(index){
-  popup('移動到其他天',`<p>${esc(get(trip.days[active].via[index]).name)}</p><div id="move-list">${days.map(d=>d.i===active?'':`<button data-dest="${d.i}" ${isFull(d.i)||present(d,trip.days[active].via[index])?'disabled':''}>${dayBadge(d)} ${routeTitle(d)}</button>`).join('')}</div>`)
+  popup('移動到其他天',`<p>${esc(get(trip.days[active].via[index]).name)}</p><div id="move-list">${days.map(d=>d.i===active?'':`<button data-dest="${d.i}" ${isFull(d.i)||present(d,trip.days[active].via[index])?'disabled':''}>${dayBadge(d)} <span>${routeTitle(d)}</span>${d.date?'<small>'+dateText(d.date)+'</small>':''}</button>`).join('')}</div>`)
   $('move-list').onclick=e=>{
     const target=e.target.closest('[data-dest]')
     if(!target)return
     const t=copyTrip(trip),i=+target.dataset.dest
     const [id]=t.days[active].via.splice(index,1)
-    t.days[i].via.splice(insertion(days[i],id).index,0,id)
+    const slot=t.days[active].meals?.[id]??0
+    removeMeal(t.days[active],id)
+    t.days[i].via.splice(insertion(days[i],id,slot).index,0,id)
+    if(slot)setMeal(t.days[i],id,slot)
     modal.close()
-    commit(t,'景點已移到第 '+(i+1)+' 天')
+    commit(t,'地點已移到第 '+(i+1)+' 天')
   }
 }
 function nightList(){
-  popup('四晚住宿',nightPanel(days,shared,safeRead),'night-modal')
+  popup('住宿規劃 · '+(days.length-1)+' 晚',nightPanel(days,shared,safeRead),'night-modal')
   if(shared)return
   const plan=$('night-plan')
   function update(event){
@@ -431,17 +492,18 @@ function nightList(){
       return
     }
     const {count,cost,booked}=totals(records)
-    $('night-sum').innerHTML=`<span>已訂 ${booked} / 4 晚</span><b>${count?'已填 '+count+' 晚 · NT$ '+cost.toLocaleString('zh-TW'):'尚未填寫金額'}</b>`
+    $('night-sum').innerHTML=`<span>已訂 ${booked} / ${days.length-1} 晚</span><b>${count?'已填 '+count+' 晚 · NT$ '+cost.toLocaleString('zh-TW'):'尚未填寫金額'}</b>`
   }
   plan.oninput=update
   update()
 }
 function checklist(){
-  popup('行前清單',`<div class="check-progress"></div><div id="todos">${checks.map((s,i)=>`<label><input type="checkbox" value="${i}" ${ticked.has(i)?'checked':''}><span>${s}</span></label>`).join('')}</div>
+  const visibleChecks=checks.map((s,i)=>({s,i})).filter(({i})=>i!==2||days.length>1)
+  popup('行前清單',`<div class="check-progress"></div><div id="todos">${visibleChecks.map(({s,i})=>`<label><input type="checkbox" value="${i}" ${ticked.has(i)?'checked':''}><span>${s}</span></label>`).join('')}</div>
     <div class="resources">${link(roadURL,'公路局路況 ↗')}${link(trainURL,'台鐵時刻 ↗')}${link('https://www.cwa.gov.tw/V8/C/W/County/index.html','天氣預報 ↗')}</div>
-    <button data-action="nights" class="sub-action">${icon('bed-double',17)}檢查四晚住宿與費用</button>
+    ${days.length>1?`<button data-action="nights" class="sub-action">${icon('bed-double',17)}檢查 ${days.length-1} 晚住宿與費用</button>`:''}
     <p class="note">勾選紀錄只存在這個瀏覽器，不會隨行程連結分享。</p>`)
-  function progress(){modal.querySelector('.check-progress').textContent='已完成 '+ticked.size+' / '+checks.length+' 項'}
+  function progress(){modal.querySelector('.check-progress').textContent='已完成 '+visibleChecks.filter(({i})=>ticked.has(i)).length+' / '+visibleChecks.length+' 項'}
   $('todos').onchange=e=>{
     const i=+e.target.value
     if(e.target.checked)ticked.add(i)
@@ -453,7 +515,7 @@ function checklist(){
 }
 function share(){
   const url=location.origin+location.pathname+'#trip='+encode(trip)
-  popup('分享行程',`<p>連結包含日期、交通方式、景點及選好的住宿。收藏、行前清單、費用和訂房註記只存在這個瀏覽器。之後的修改不會同步。</p>
+  popup('分享行程',`<p>連結包含天數、日期、交通方式、景點、美食及選好的住宿。收藏、行前清單、費用和訂房註記只存在這個瀏覽器。之後的修改不會同步。</p>
     <input id="share-url" aria-label="行程連結" readonly value="${esc(url)}">
     <button id="copy" class="primary wide-action">${icon('copy')}複製行程連結</button>
     ${navigator.share?'<button id="send" class="sub-action">分享給旅伴</button>':''}
@@ -466,7 +528,7 @@ function share(){
     }
     $('copy').innerHTML=icon('check')+'已複製連結'
   }
-  if($('send'))$('send').onclick=()=>navigator.share({title:'環島日和｜我的五天行程',url}).catch(()=>{})
+  if($('send'))$('send').onclick=()=>navigator.share({title:'環島日和｜我的旅行計畫',url}).catch(()=>{})
 }
 function contract(){
   if(document.body.classList.contains('expanded'))document.querySelector('[data-action="expand"]').click()
@@ -477,10 +539,27 @@ function handle(action,el){
   const i=when==null?active:+when
   switch(action){
     case 'original':location.hash='';break
+    case 'save-copy':
+      popup('存為我的行程',`<p>要把這份 ${durationText(days.length)}的行程存到目前瀏覽器嗎？這會取代原有行程，可立即復原。收藏和個人訂房紀錄會保留。</p>
+        <button class="primary wide-action" data-action="confirm-copy">確認儲存</button>
+        <button class="sub-action" data-action="close">保留原有行程</button>`)
+      break
+    case 'confirm-copy':{
+      if(!shared)break
+      const old=restore(safeRead(key,null))?.trip??plan({...defaults})
+      modal.close()
+      if(!safeWrite(key,trip)){notify('無法儲存，請複製分享連結保留這份行程。');break}
+      history.replaceState(null,'',location.pathname+location.search)
+      shared=false
+      undo=old
+      select(-1)
+      notify('已存為我的行程，可復原上次修改')
+      break
+    }
     case 'home':contract();select(-1);break
     case 'itinerary':contract();select(view?active:-1);break
     case 'return-day':modal.close();contract();select(i);break
-    case 'settings':case 'settings-start':case 'settings-dir':case 'settings-mode':settings(false,action.split('-')[1]);break
+    case 'settings':case 'settings-duration':case 'settings-date':case 'settings-start':case 'settings-dir':case 'settings-mode':settings(false,action.split('-')[1]);break
     case 'day-mode':settings(true);break
     case 'edit':
       if(active<0)select(0,true)
@@ -491,29 +570,46 @@ function handle(action,el){
       const t=copyTrip(trip)
       const list=t.days[active].via
       const [id]=list.splice(index-1,1)
-      if(action!=='remove')list.splice(index-1+(action==='up'?-1:1),0,id)
+      if(action==='remove')removeMeal(t.days[active],id)
+      else list.splice(index-1+(action==='up'?-1:1),0,id)
       commit(t,action==='remove'?'已移除'+get(id).name:'')
       break
     }
     case 'undo': {
-      if(undo){const previous=undo;commit(previous,'已復原上次修改');undo=null;render(false)}
+      if(undo){
+        const previous=undo
+        if(previous.days.length!==days.length){
+          active=-1;editing=false;view=null;panel.scrollTop=0
+        }
+        commit(previous,'已復原上次修改')
+        undo=null
+        render(false)
+      }
       break
     }
     case 'close':modal.close();break
     case 'add':case 'sights':explore('sights',i);break
+    case 'foods':explore('foods',i,id||'route');break
     case 'nearby':explore('sights',i,id);break
     case 'stays':explore('stays',i,id&&id!==days[i]?.stay?id:'route');break
     case 'services':servicePicker();break
     case 'nights':nightList();break
     case 'bed-info':showPoint(i,id);break
     case 'anchor':changeOptions({scope:id,town:'',q:'',saved:false});break
+    case 'dish':changeOptions({dish:view.dish===el.dataset.dish?'':el.dataset.dish});break
     case 'saved':changeOptions({saved:!view.saved,scope:'route',town:'',filter:'',features:[],q:''});break
     case 'reset':explore(view.type);break
     case 'all':changeOptions({saved:false,scope:'all',town:'',filter:'',features:[],q:''});break
     case 'prev-page':case 'next-page':changeOptions({page:view.page+(action==='prev-page'?-1:1)});break
     case 'detail-point':showPoint(active,id);break
     case 'bookmark':toggleBookmark(el);break
-    case 'include':case 'add-far':addVisit(id,action==='add-far');break
+    case 'add-nearer':
+      active=i
+      view.added=new Set()
+      addVisit(id,true,Number(el.dataset.slot))
+      select(i)
+      break
+    case 'include':case 'add-far':addVisit(id,action==='add-far',Number(el.dataset.slot??(el.closest('dialog')?$('meal-slot')?.value:0)??0));break
     case 'choose-stay':case 'confirm-stay':chooseStay(id,action==='confirm-stay');break
     case 'drop-stay':dropStay(el.dataset.night==null?active:+el.dataset.night);break
     case 'overnight':changeArrival();break
@@ -534,9 +630,10 @@ function handle(action,el){
     case 'sources':
       popup('圖資與行程說明',`<div class="credits">
       <p>汽車範例依 OSRM 道路資料估算。虛線表示站點間示意或鐵路站序，無法判斷即時管制、道路通行權或車班。公里數與移動時間僅供分配天數。</p>
-      <p>地形採 ${link('https://github.com/tilezen/joerd/blob/master/docs/attribution.md','Mapzen Terrain Tiles')}（USGS、NOAA）。公路、街區概圖和補充景點座標採 ${link('https://www.openstreetmap.org/copyright','© OpenStreetMap contributors')}，ODbL。由 ${link('https://download.geofabrik.de/asia/taiwan.html','Geofabrik')} 台灣資料簡化，公路範例採 OSRM。</p>
+      <p>地形採 ${link('https://github.com/tilezen/joerd/blob/master/docs/attribution.md','Mapzen Terrain Tiles')}（USGS、NOAA）。公路、街區概圖、補充景點和美食座標採 ${link('https://www.openstreetmap.org/copyright','© OpenStreetMap contributors')}，ODbL。由 ${link('https://download.geofabrik.de/asia/taiwan.html','Geofabrik')} 台灣資料簡化，公路範例採 OSRM。</p>
       <p>2026 年交通部觀光署${link('https://data.gov.tw/dataset/7777','景點資料庫')}、${link('https://data.gov.tw/dataset/7780','旅館民宿中文資料')}和${link('https://data.gov.tw/dataset/73280','英文資料')}、國營臺灣鐵路股份有限公司${link('https://data.gov.tw/dataset/33425','台鐵車站基本資料集')}，依${link('https://data.gov.tw/license','政府資料開放授權條款第 1 版')}篩選整理。</p>
       <p>2026 年 12 月整理台灣本島 ${directory.records.sights.length.toLocaleString('en-US')} 個景點與車站、${directory.records.stays.length} 間旅宿候選。部分旅宿座標另核對${link('https://data.taipei/dataset/detail?id=b7c8e724-1e98-45ee-a0bd-f3840623ed97','臺北市門牌資料')}及${link('https://newtaipei.travel/zh-tw/accommodation/detail/302717','新北市觀光旅遊網')}。</p>
+      <p>本島餐飲以交通部觀光署${link('https://data.gov.tw/dataset/7779','餐飲資料庫')}（2026 年 12 月，政府資料開放授權條款第 1 版）及 © OpenStreetMap contributors 店家點位（ODbL）整理，共 ${directory.records.foods.length.toLocaleString('en-US')} 個地點。地方特色與菜名依公開介紹和店名整理，未涵蓋所有店家。餐別供自行安排，請另查公休與供餐時間。</p>
       <p>青旅依名稱、簡介或房型篩選，分類由本站整理，未涵蓋所有青旅。設施以登錄為準，未列出不代表沒有。床位、房價及開放時間請另向業者確認。</p>
       <p>收藏、住宿金額及訂房註記只存在目前瀏覽器。切換街道圖時才會向 OpenStreetMap 載入當下地區的圖磚。</p>
       ${link('https://github.com/gary1033/taiwan-loop#景點照片','景點照片作者與授權 ↗')}${link('https://github.com/gary1033/taiwan-loop','網站原始碼與估算方式 ↗')}
@@ -545,12 +642,13 @@ function handle(action,el){
 }
 async function start(){
   document.querySelectorAll('[data-icon]').forEach(el=>el.outerHTML=icon(el.dataset.icon,20))
-  const data=await Promise.all(['spots','roads','stations','catalog','hostels','extra'].map(async name=>{
+  const data=await Promise.all(['spots','roads','stations','catalog','hostels','extra','food','food-osm'].map(async name=>{
     const res=await fetch('assets/'+name+'.json')
     if(!res.ok)throw Error(name)
     return res.json()
   }))
-  setup(...data)
+  const [spots,roads,stations,catalog,hostels,extra,food,supplement]=data
+  setup(spots,roads,stations,catalog,hostels,extra,[...food,...supplement])
   directory=buildIndex()
   loadTrip()
   atlas=new Atlas(i=>select(i),showPoint,notify,chooseCity)
@@ -559,6 +657,14 @@ async function start(){
     const id=event.target.closest('.candidate')?.dataset.result
     for(const pin of document.querySelectorAll('.index-pin'))pin.classList.toggle('highlight',pin.dataset.pin===id)
   }
+  panel.addEventListener('change',e=>{
+    const id=e.target.dataset.meal
+    if(!id||active<0||!get(id)?.food)return
+    const t=copyTrip(trip),slot=Number(e.target.value)
+    setMeal(t.days[active],id,slot)
+    commit(t,slot?'已標為'+mealLabels[slot]+'，可在編輯行程調序':'已取消餐別',false)
+    panel.querySelector('[data-meal="'+id+'"]')?.focus({preventScroll:true})
+  })
   panel.addEventListener('pointerover',highlight)
   panel.addEventListener('pointerleave',highlight)
   panel.addEventListener('focusin',highlight)

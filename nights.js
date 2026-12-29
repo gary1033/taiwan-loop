@@ -14,7 +14,7 @@ export function totals(states){
   return {booked:states.filter(n=>n.booked===true).length,count:priced.length,cost}
 }
 export function nightPanel(days,shared,read){
-  const rows=days.slice(0,4).map(d=>{
+  const rows=days.slice(0,-1).map(d=>{
     const selected=get(d.stay)
     const saved=shared||!selected?{}:read(nightKey(d),{})
     const cost=Number.isInteger(saved?.cost)?saved.cost:''

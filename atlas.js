@@ -1,4 +1,4 @@
-import {get,colors} from './planner.js'
+import {get} from './planner.js'
 import {Districts} from './districts.js'
 const ll = id => [get(id).lat,get(id).lon]
 const pos = ([x,y])=>[y,x]
@@ -80,7 +80,7 @@ export class Atlas {
     const extent=L.latLngBounds(loop?mainland:[])
     for(const day of shown)day.legs.forEach(l=>l.line.forEach(c=>extent.extend(pos(c))))
     const pad=loop?(compact?44:70):(compact?62:115)
-    const top=loop?(compact?16:27):(compact?47:80)
+    const top=loop?(compact?25:32):(compact?47:80)
     const bottom=loop?(compact?58:87):(compact?78:120)
     this.map.fitBounds(extent,{paddingTopLeft:[offset+pad,top],paddingBottomRight:[pad,bottom],maxZoom:loop?9:11.6,animate:false})
     this.labels()
@@ -91,9 +91,11 @@ export class Atlas {
     this.preview=preview
     this.ink.clearLayers()
     const lines=[]
+    // Only the current day needs focus when comparing candidates.
     days.forEach(d=>d.legs.forEach(l=>{
-      if(l.measuredTail){
-        lines.push({line:l.line.slice(0,2),estimate:true,i:d.i},{line:l.measuredTail,i:d.i})
+      if(!l.km)return
+      if(l.parts){
+        for(const part of l.parts)lines.push({...part,i:d.i})
       }else lines.push({...l,i:d.i})
     }))
     const current=lines.filter(l=>selected===-1||l.i===selected)
@@ -102,7 +104,7 @@ export class Atlas {
     if(selected>=0) lines.filter(l=>l.i!==selected).forEach(l=>draw(l,{color:'#4a695f',weight:3,opacity:.28,interactive:false}))
     current.forEach(l=>draw(l,{weight:width+3.3,color:'white',opacity:preview ? .5 : .94,interactive:false}))
     current.forEach(l=>{
-      draw(l,{color:colors[l.i],weight:width,opacity:preview ? .55 : 1,interactive:false,dashArray:l.estimate?'9 6':null})
+      draw(l,{color:days[l.i].color,weight:width,opacity:preview ? .55 : 1,interactive:false,dashArray:l.estimate?'9 6':null})
       if(!preview)draw(l,{color:'transparent',weight:18}).on('click',()=>this.select(l.i))
     })
     if(refit)this.fit()
@@ -129,7 +131,7 @@ export class Atlas {
       el.addEventListener('click',handler)
     }
     const endNames=new Set()
-    if(!full){
+    {
       const {x:w,y:h}=this.map.getSize()
       const container=this.map.getContainer().getBoundingClientRect()
       const obstacles=['.map-controls','.day-switch','.street-toggle','.compass','#panel']
@@ -148,26 +150,26 @@ export class Atlas {
     }
     // Resolve dense clusters before placing captions. A displaced pin always
     // has a leader to the real position, and panning never pins data to a border.
-    const place=(id,n)=>{
+    const place=(id,n,offset=0,limit=5)=>{
       const real=ll(id),origin=mapXY(real)
       const screen=this.map.latLngToContainerPoint(real)
       if(screen.x<0||screen.y<0||!this.map.getSize().contains(screen))return {id,n,coord:real}
-      const step=min?29:36
-      if(reserve(real,step,step))return {id,n,coord:real}
-      for(let r=1;r<=5;r++){
+      const step=min?29:38
+      if(reserve(real,step,step,0,offset))return {id,n,coord:real}
+      for(let r=1;r<=limit;r++){
         for(let j=0;j<8*r;j++){
           const angle=2*Math.PI*((j+n+8*r)%(8*r))/(8*r)
           const radius=r*step/Math.max(Math.abs(Math.sin(angle)),Math.abs(Math.cos(angle)))
           const shift=L.point(Math.cos(angle)*radius,Math.sin(angle)*radius).round()
           const coord=this.map.layerPointToLatLng(origin.add(shift))
-          if(!reserve(coord,step,step))continue
+          if(!reserve(coord,step,step,0,offset))continue
           L.polyline([real,coord],{weight:1.5,opacity:.8,color:'#254f5c',interactive:false}).addTo(this.background)
           tag(real,'<span class="source-dot"></span>',850)
           return {id,n,coord}
         }
       }
-      reserve(real,step,step,0,0,true)
-      return {id,n,coord:real}
+      reserve(real,step,step,0,offset,true)
+      return {id,n,coord:real,crowded:true}
     }
     if(this.preview){
       const {ids,anchor}=this.preview
@@ -196,25 +198,26 @@ export class Atlas {
     }else if(full){
       const start=this.days[0].from
       const overnight=[start,...this.days.map(d=>d.to)]
-      const seen=new Set()
-      overnight.forEach((id,i)=>{
-        if(seen.has(id))return
-        seen.add(id)
-        const pt=ll(id),p=get(id)
+      // Keep captions from covering another day's destination on small screens.
+      const offset=min?-16:-22
+      const arrivals=overnight.flatMap((id,i)=>overnight.indexOf(id)===i?[place(id,i,offset,overnight.length<=16?2:0)]:[])
+      arrivals.forEach(({id,n:i,coord:pt,crowded})=>{
+        const p=get(id)
         const x=this.map.latLngToContainerPoint(pt).x, width=this.map.getSize().x
-        const right=x<100 || ((p.lon>121.36||p.city==='台東')&&p.city!=='桃園'&&x<width-(min?106:120))
+        const right=x<100 || ((p.lon>121.36||p.area?.startsWith('台東'))&&p.city!=='桃園'&&x<width-(min?88:114))
         const name=p.city
         endNames.add(name)
         const flag='<svg viewBox="0 0 24 24"><path d="M5 21V4c6-5 8 4 15 0v11c-6 4-10-5-15 0" fill="none" stroke="white" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M5 4c6-5 8 4 15 0v11c-6 4-10-5-15 0" fill="white"/></svg>'
-        const shift=(right?1:-1)*(min?28:43)
-        const fits=reserve(pt,min?74:106,min?32:43,shift,-12)
-        const col=i===0?'#145466':colors[i-1]
-        if(!fits&&i!==0){
-          press(pt,`<span class="stop-dot" style="--accent:${col}"></span>`,p.name,()=>this.select(i-1),1400+i)
+        const labelWidth=name.length*(min?17:22)+5
+        const col=i===0?'#145466':this.days[i-1].color
+        if(crowded&&i!==0){
+          press(pt,`<span class="stop-dot" style="--accent:${col}"></span>`,'第 '+i+' 天 抵達'+p.name,()=>this.select(i-1),1400)
           return
         }
-        press(pt,`<span class="pin" style="--accent:${col}"><b>${i===0?flag:i}</b></span>
-          <span class="station ${right?'right':'left'}">${escape(name)}</span>`,i?'第 '+i+' 天 抵達'+p.name:'出發地 '+p.name,
+        const labelRight=[right,!right].find(side=>reserve(pt,labelWidth,min?26:34,
+          (side?1:-1)*(labelWidth/2+(min?17:23)),offset))
+        const caption=labelRight===undefined?'':`<span class="station ${labelRight?'right':'left'}">${escape(name)}</span>`
+        press(pt,`<span class="pin${i>=100?' three-digits':''}" style="--accent:${col}"><b>${i===0?flag:i}</b></span>${caption}`,i?'第 '+i+' 天 抵達'+p.name:'出發地 '+p.name,
           ()=>this.select(i===0?0:i-1),1600)
       })
       for(const d of this.days){

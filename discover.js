@@ -3,6 +3,7 @@ import {get,points,distance} from './planner.js'
 export const counties='台北市 新北市 基隆市 桃園市 新竹市 新竹縣 苗栗縣 台中市 彰化縣 南投縣 雲林縣 嘉義市 嘉義縣 台南市 高雄市 屏東縣 宜蘭縣 花蓮縣 台東縣'.split(' ')
 export const types={
   sights:['山海自然','老街市集','藝文歷史','步道戶外','親子休閒','溫泉','車站'],
+  foods:['地方特色','早餐輕食','小吃點心','飯麵主食','海鮮漁獲','餐廳合菜','甜品冰飲','咖啡茶飲','伴手好禮','蔬食素食','在地餐飲'],
   stays:['青年旅舍','背包客棧','背包房型','膠囊旅宿','青旅候選']
 }
 export const nearRail='近台鐵站'
@@ -30,7 +31,27 @@ const duplicateNames=new Map([
   ['七股鹽山園區','七股鹽山']
 ])
 const aliasesByName=new Map([['日月潭水社碼頭','日月潭 水社'],['彩虹村','彩虹眷村'],['台東舊站特區','鐵花村 鐵花新聚落'],['鹿野高台','熱氣球']])
+const taste=s=>simple(s).replaceAll('魯肉','滷肉').replace(/[控焢扣]肉/g,'爌肉')
+  .replaceAll('豆乾','豆干').replaceAll('板條','粄條').replaceAll('米台目','米苔目')
+  .replace(/鼎邊[銼糊]/g,'鼎邊趖').replaceAll('海產','海鮮').replaceAll('麻薯','麻糬')
+  .replaceAll('炸蛋蔥油餅','炸彈蔥油餅').replace(/[刨挫]冰/g,'剉冰').replaceAll('焿','羹')
+  .replaceAll('池上便當','池上飯包').replaceAll('珍奶','珍珠奶茶').replaceAll('割包','刈包').replaceAll('鹹酥雞','鹽酥雞')
+const districts=new Map([
+  ['九份','新北市瑞芳區'],['金瓜石','新北市瑞芳區'],['大稻埕','台北市大同區'],
+  ['西門町','台北市萬華區'],['池上','台東縣池上鄉'],['羅東','宜蘭縣羅東鎮'],
+  ['礁溪','宜蘭縣礁溪鄉'],['淡水','新北市淡水區'],['東港','屏東縣東港鎮'],
+  ['恆春','屏東縣恆春鎮'],['墾丁','屏東縣恆春鎮'],['鹿港','彰化縣鹿港鎮'],
+  ['三義','苗栗縣三義鄉'],['安平','台南市安平區'],['美濃','高雄市美濃區'],
+  ['大溪','桃園市大溪區'],['玉里','花蓮縣玉里鎮'],['中壢','桃園市中壢區'],
+  ['新營','台南市新營區'],['民雄','嘉義縣民雄鄉'],['太麻里','台東縣太麻里鄉']
+])
+const countyTerms=[...counties,...new Set(counties.map(c=>c.slice(0,2)))]
+function regionTerm(word){
+  const label=countyTerms.find(c=>word.startsWith(c))??[...districts.keys()].find(t=>word.startsWith(t))
+  return label?{label,area:districts.get(label)??label}:null
+}
 function categories(p){
+  if(p.food)return [...p.tags]
   if(p.hostel){
     const tags=new Set([p.kind,...p.tags])
     if(p.tags.some(t=>t.endsWith('自助洗衣')))tags.add('自助洗衣')
@@ -49,7 +70,7 @@ function categories(p){
   return found.length?found:['在地景點']
 }
 export function buildIndex(){
-  const records={sights:[],stays:[]}
+  const records={sights:[],stays:[],foods:[]}
   const byId=new Map(), guides=new Map(), names=new Map(), areas=new Map()
   // Only stations in this itinerary's Taiwan Railway data. The closest
   // by air can differ from the best station or the shortest walk.
@@ -57,7 +78,7 @@ export function buildIndex(){
   for(const p of points.values()){
     if(p.id[0]==='c'&&p.station!=null)continue
     const county=p.area.slice(0,3),town=p.area.slice(3)
-    const type=p.hostel?'stays':'sights'
+    const type=p.hostel?'stays':p.food?'foods':'sights'
     const tags=categories(p)
     let station
     if(p.hostel){
@@ -68,23 +89,23 @@ export function buildIndex(){
       if(station?.km<=1)tags.push(nearRail)
     }
     const name=simple(duplicateNames.get(p.name)??p.name.replace(/^..：/,''))
-    const location=p.area+' '+name
+    const location=type+' '+p.area+' '+name
     let same
-    if(!p.hostel){
+    if(!p.hostel&&!p.food){
       same=(p.guide&&guides.get(p.guide))??names.get(location)
       if(same&&distance(same.p.id,p.id)>.95)same=null
     }
     const aliases=aliasesByName.get(p.name)??''
-    const keywords=[p.area,p.name,p.alias??'',aliases,p.en??'',p.street??'',...tags].join(' ')
-    const query=normalize(keywords)+' '+simple(keywords)
+    const keywords=[p.area,p.name,p.alias??'',aliases,p.en??'',p.street??'',...(p.dishes??[]),...tags].join(' ')
+    const query=p.food?taste(keywords):normalize(keywords)+' '+simple(keywords)
     if(same){
       same.query+=' '+query
       same.tags=[...new Set([...same.tags,...tags])]
       byId.set(p.id,same)
       continue
     }
-    const featured=/^[ps]/.test(p.id)||highlights.test(p.name)
-    const item={p,county,town,name:simple(p.name),query,tags,featured,station,aliases:aliases.split(' ')}
+    const featured=p.food?!!p.featured:/^[ps]/.test(p.id)||highlights.test(p.name)
+    const item={p,county,town,name:p.food?taste(p.name):simple(p.name),query,tags,featured,station,aliases:aliases.split(' ')}
     if(!p.hostel){
       if(p.guide)guides.set(p.guide,item)
       names.set(location,item)
@@ -99,21 +120,31 @@ export function buildIndex(){
 }
 
 // Order only the new visit. All manually arranged stops keep their relative order.
-export function insertion(day,id){
+export function insertion(day,id,slot=0){
   const stops=day.stay?day.stops.slice(0,-1):day.stops
-  let cost=Infinity,index=0
+  let cost=Infinity,index=0,penalty=Infinity
   for(let j=1;j<stops.length;j++){
     const a=stops[j-1],b=stops[j]
     const delta=distance(a,id)+distance(id,b)-distance(a,b)
-    if(delta<cost){cost=delta;index=j-1}
+    // Prefer a compatible meal sequence before optimizing the detour.
+    // A manually reordered itinerary still keeps its existing order.
+    let inversions=0
+    if(slot)for(const [k,stop] of stops.entries()){
+      const assigned=day.meals?.[stop]
+      if(assigned&&(k<j?assigned>slot:assigned<slot))inversions++
+    }
+    if(inversions<penalty||(inversions===penalty&&delta<cost)){
+      penalty=inversions;cost=delta;index=j-1
+    }
   }
   return {index,extra:Math.max(0,cost),after:stops[index],before:stops[index+1]}
 }
 export function search(index,day,options,favorites=new Set()){
   const {type,scope='route',town='',filter='',features=[],q='',saved=false}=options
-  const stay=type==='stays'
+  const stay=type==='stays',food=type==='foods'
   const county=counties.includes(scope)?scope:''
-  const words=q.trim().split(/\s+/).map(normalize).filter(Boolean)
+  const words=q.trim().split(/\s+/).map(food?taste:normalize).filter(Boolean)
+  const region=food&&words.map(regionTerm).find(Boolean)
   const isAnchor=!!get(scope)
   const around=stay?day.base:day.to
   const anchors=isAnchor?[scope]:stay?[around]:Array.from(new Set(day.stops))
@@ -125,7 +156,18 @@ export function search(index,day,options,favorites=new Set()){
     if(features.length&&!features.every(tag=>row.tags.includes(tag)))continue
     const {p}=row
     if(saved&&!favorites.has(p.id))continue
-    if(!words.every(w=>row.query.includes(w)||row.query.includes(simple(w)||w)))continue
+    if(options.dish&&!p.dishes?.includes(options.dish))continue
+    // Match compound searches such as 台南牛肉湯 and 礁溪蔥油餅.
+    if(!words.every(w=>{
+      if(row.query.includes(w)||row.query.includes(simple(w)||w))return true
+      if(!food)return false
+      let rest=w
+      if(region&&p.area.startsWith(region.area)&&w.startsWith(region.label))rest=w.slice(region.label.length)
+      for(const prefix of [row.county,row.county.slice(0,-1),row.town,row.town.slice(0,-1)]){
+        if(prefix.length>1&&rest.startsWith(prefix))rest=rest.slice(prefix.length)
+      }
+      return rest!==w&&(!rest||row.query.includes(rest))
+    }))continue
     if(!stay&&(byRoute||isAnchor)&&!words.length&&!saved&&selected.has(row)&&!options.added?.has(p.id))continue
     if(byRoute&&!filter&&(/服務中心|遊客中心|公車站|停車場|轉運站|休息區|自行車路線起點/.test(p.name)||p.station!=null))continue
     let km=Infinity,anchor
@@ -136,13 +178,17 @@ export function search(index,day,options,favorites=new Set()){
     if((byRoute&&km>12||isAnchor&&km>(options.radius??15))&&!saved)continue
     if(stay&&scope==='route'&&!words.length&&!saved&&km>(options.radius??20))continue
     const rank=words.reduce((s,w)=>{
-      const word=simple(w)||w
+      const term=region&&p.area.startsWith(region.area)&&w.startsWith(region.label)?w.slice(region.label.length):w
+      const word=simple(term)||term
+      if(!word)return s
       return s+(row.name===word ? 0 : row.aliases.includes(word) ? .5 : row.name.startsWith(word) ? 1 : row.name.includes(word) ? 2 : 3)
     },0)
     // Nearby hostels and a single anchor use distance. Distribute the first page
     // of sights across the route rather than listing six places in the same city.
     const preferred=byRoute?4:county||scope==='all'?100:0
-    const score=rank*1000+km+(!stay&&!row.featured?(words.length?30:preferred):0)
+    const popular=food&&p.featured===2&&(byRoute||county||words.length)&&!isAnchor
+    const locality=region&&!p.area.startsWith(region.area)?6000:0
+    const score=locality+rank*1000+km+(!stay&&!row.featured?(words.length?30:preferred):0)-(popular?(byRoute?2:20):0)
     results.push({row,anchor,km,score,selected:stay?day.stay===p.id:selected.has(row)})
   }
   results.sort((a,b)=>a.score-b.score)
