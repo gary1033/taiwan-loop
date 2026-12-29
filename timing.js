@@ -85,9 +85,10 @@ export function travelMinutes(legs){
 }
 
 export function defaultStay(d,j,p,clock){
-  if(!j||p.hostel)return 0
+  const visit=d.manual&&j>=d.offset&&j<d.offset+d.visits
+  if((!j&&!visit)||p.hostel)return 0
   if(p.food)return clock.meal
-  if(j===d.stops.length-1&&(d.last||d.from===d.to))return 0
+  if(!visit&&j===d.stops.length-1&&(d.last||d.from===d.to))return 0
   // Transfer points, unlike attractions, don't assume an extra hour.
   if(p.station!=null||/^c\d+$/.test(p.id)||/車站$/.test(p.name)&&!p.guide)return 0
   return clock.sight
@@ -105,7 +106,8 @@ export function timetable(d,trip,get){
     const place=get(id)
     const leg=j?travel[j-1]:0
     const arrival=now+leg
-    const custom=j&&!place.hostel?day.times?.[id]:undefined
+    const visit=d.manual&&j>=d.offset&&j<d.offset+d.visits
+    const custom=(d.manual?visit:j)&&!place.hostel?day.times?.[id]:undefined
     const suggested=defaultStay(d,j,place,clock)
     const minutes=custom?.minutes??suggested
     const at=place.food?custom?.at:undefined
@@ -116,7 +118,7 @@ export function timetable(d,trip,get){
     if(place.food)meals+=minutes
     else sights+=minutes
     waiting+=wait
-    return {id,j,leg,arrival,at,wait,late,begin,minutes,suggested,leave:now}
+    return {id,j,leg,arrival,at,wait,late,begin,minutes,suggested,leave:now,...(visit?{visit:true}:{})}
   })
   const moving=travel.reduce((sum,n)=>sum+n,0)
   const total=now-start,slack=end-now
@@ -126,7 +128,7 @@ export function timetable(d,trip,get){
   // Work backwards to check whether leaving earlier can actually solve the
   // conflict. An anchored meal may make the deadline impossible at any start.
   let latest=next?Math.min(end,dayMinutes+clockFor(trip,next).start):end
-  for(let i=rows.length-1;i>0;i--){
+  for(let i=rows.length-1;i>=0;i--){
     const r=rows[i]
     latest-=r.minutes
     if(r.at!==undefined){

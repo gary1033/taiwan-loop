@@ -60,15 +60,15 @@ export function dayClock(d,previous){
 export function stopClock(d,j){
   const r=d.schedule.rows[j],p=get(r.id)
   const end=j===d.stops.length-1
-  const mark=j===0?'出發':'抵達'
+  const mark=j===0&&!r.visit?'出發':'抵達'
   const eta=`<span class="eta"><b>${timeText(r.arrival)}</b> ${mark}</span>`
-  if(!j)return `<div class="stop-clock">${eta}<button class="dwell" data-action="time" data-focus="start">調整出發${icon('pencil-line',14)}</button></div>`
+  if(!j&&!r.visit)return `<div class="stop-clock">${eta}<button class="dwell" data-action="time" data-focus="start">調整出發${icon('pencil-line',14)}</button></div>`
   const leg=`<div class="leg-time">${icon(modes[d.mode].icon,16)}${modes[d.mode].label}約 ${period(r.leg)}</div>`
-  const length=p.hostel?'':`<button class="dwell" data-action="time" data-focus="${j}" aria-label="調整${esc(p.name)}的${p.food?'用餐':'停留'}時間">${p.food?'用餐':'停留'} ${r.minutes} 分${icon('pencil-line',14)}</button>`
+  const length=p.hostel||d.manual&&!r.visit?'':`<button class="dwell" data-action="time" data-focus="${j}" aria-label="調整${esc(p.name)}的${p.food?'用餐':'停留'}時間">${p.food?'用餐':'停留'} ${r.minutes} 分${icon('pencil-line',14)}</button>`
   const at=r.at==null?'':`<span class="meal-target">預計 ${timeText(r.at)} 用餐</span>`
   const wait=r.wait?`<span class="time-wait">等候 ${period(r.wait)}</span>`:r.late?`<span class="time-late">晚到 ${period(r.late)}</span>`:''
   const leave=!r.minutes&&!r.wait?'':`<span class="leave-time">${timeText(r.leave)} ${end?'結束':'離開'}</span>`
-  return `${leg}<div class="stop-clock">${eta}${length}${leave}</div>${at||wait?`<div class="meeting-time">${at}${wait}</div>`:''}`
+  return `${j?leg:''}<div class="stop-clock">${eta}${length}${leave}</div>${at||wait?`<div class="meeting-time">${at}${wait}</div>`:''}`
 }
 export function candidateClock(d,j){
   const s=d.schedule,r=s.rows[j]
@@ -77,7 +77,7 @@ export function candidateClock(d,j){
 }
 
 export function plannedClock(d,r){
-  const start=r.j===0
+  const start=r.j===0&&!r.visit
   const detail=r.at!==undefined?'預計 '+timeText(r.at)+' 用餐':r.minutes?'停留 '+period(r.minutes):''
   return `<button class="candidate-clock planned-clock" data-action="time" data-when="${d.i}" data-focus="${start?'start':r.j}">
     ${icon('clock-3',17)}<span><strong>第 ${d.i+1} 天 · ${timeText(r.arrival)} ${start?'出發':'抵達'}</strong>
@@ -116,7 +116,7 @@ function rowFields(d,r){
   const p=get(id),name=esc(p.name)
   const food=p.food,slot=d.meals[id]
   const length=food?'用餐':'停留'
-  const timed=j>0&&!p.hostel
+  const timed=d.manual?!!r.visit:j>0&&!p.hostel
   const schedule=food?`<div class="meal-time-inputs">
     <label>${slot?mealLabels[slot]:'用餐'}時刻<input name="at-${j}" aria-label="${name}開始用餐時間" ${timeField} value="${at==null?'':clockText(at)}"></label>
     <button type="button" data-clear="${j}">抵達就吃</button>
@@ -131,12 +131,12 @@ function rowFields(d,r){
 }
 function scopeOptions(days,scope){
   return `<option value="-1" ${scope<0?'selected':''}>全程預設</option>`+days.map(d=>{
-    const description=d.date?dateText(d.date):esc(get(d.from).city)+' → '+esc(get(d.to).city)
+    const description=d.date?dateText(d.date):!d.from?'尚未安排':esc(get(d.from).city)+' → '+esc(get(d.to).city)
     return `<option value="${d.i}" ${d.i===scope?'selected':''}>第 ${d.i+1} 天　${description}</option>`
   }).join('')
 }
 function estimate(r,last,date){
-  if(!r.j)return `<b>${timeText(r.arrival)}</b> 出發`
+  if(!r.j&&!r.visit)return `<b>${timeText(r.arrival)}</b> 出發`
   const wait=r.wait?`<span>等 ${period(r.wait)}</span>`:r.late?`<span class="time-late">晚到 ${period(r.late)}</span>`:''
   const leave=r.minutes||r.wait?`<span>${timeText(r.leave)} ${last?'結束':'離開'}</span>`:''
   const rest=weeklyRest(get(r.id),onDate(date,r.begin))?'<span class="time-late">當天可能公休</span>':''

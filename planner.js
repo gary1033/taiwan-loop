@@ -17,6 +17,28 @@ const railTour = '台北 瑞芳 福隆 宜蘭 花蓮 瑞穗 玉里 池上 台東
 const hubs = [0,3,4,6,11]
 const roadRegions = '台北 宜蘭 宜蘭 花蓮 花蓮 花蓮 花蓮 台東 台東 台東 台東 屏東 高雄 台南 嘉義 彰化 台中 台中 新竹 桃園'.split(' ')
 export const defaults = {start:0,end:-1,dir:1,mode:'car',date:''}
+// Manual projects have no implicit endpoints. -2 means an open finish,
+// while -1 for the finish still means an explicit return to the start.
+const endpoint=i=>i<0?'':'c'+i
+export function blankTrip(){
+  return {manual:true,start:-1,end:-2,dir:1,mode:'car',date:'',from:'',days:[{mode:'car',via:[],to:''}]}
+}
+export function resizeManual(trip,config,count){
+  if(!validLength(count))return null
+  const {start,end,mode,date}=config
+  if(end===-1&&start<0)return null
+  // Never discard a visit or a reservation to make a shorter calendar.
+  if(trip.days.slice(count).some(d=>d.via.length||d.stay)||trip.days[count-1]?.stay)return null
+  const result={...trip,start,end,date,mode,from:endpoint(start)}
+  result.days=Array.from({length:count},(_,i)=>{
+    const d={...(trip.days[i]??{via:[],mode})}
+    if(mode!==trip.mode)d.mode=mode
+    d.to=i===count-1?endpoint(end===-1?start:end):''
+    if(i===count-1)delete d.room
+    return d
+  })
+  return result
+}
 export const colors = ['#ef5d4e','#ed9419','#1da681','#4185df','#9564d7']
 const palette=[...colors,'#cf508b','#128eab','#b37735','#4e9850','#5d6dd4','#ca5937','#2a989b']
 export const dayColor=i=>palette[i%palette.length]
@@ -359,16 +381,17 @@ function attachNearby(stops,previous,legs){
   }
 }
 export function describeDay(trip,i){
-  const {via,to:base,mode,stay,meals}=trip.days[i]
+  const {via,to:destination,mode,stay,meals}=trip.days[i]
   const previous=trip.days[i-1]
-  const from=i?(previous.stay??previous.to):trip.from
-  const to=stay??base
-  const stops=[from,...via,base,...(stay?[stay]:[])]
+  const origin=i?(previous.stay??previous.to):trip.from
+  const stops=[...(origin?[origin]:[]),...via,...(destination?[destination]:[]),...(stay?[stay]:[])]
+  const from=stops[0],to=stops.at(-1),base=destination||via.at(-1)||origin
   const legs=stops.slice(1).map((b,j)=>leg(stops[j],b,mode))
   if(mode==='car')attachNearby(stops,previous,legs)
   const km=Math.round(legs.reduce((s,x)=>s+x.km,0))
   const date=trip.date?new Date(shiftDate(trip.date,i)+'T12:00:00'):null
-  const d={from,to,base,stay,mode,stops,legs,km,date,meals:meals??{},last:i===trip.days.length-1,photo:regionalPhoto(stops),color:dayColor(i),i}
+  const d={from,to,base,stay,mode,stops,legs,km,date,meals:meals??{},last:i===trip.days.length-1,photo:stops.length?regionalPhoto(stops):dayPhotos[0],color:dayColor(i),i,
+    manual:!!trip.manual,offset:origin?1:0,visits:via.length}
   d.group=roomFor(trip,trip.days[i])
   d.schedule=timetable(d,trip,get)
   d.min=d.schedule.moving
@@ -382,15 +405,19 @@ export function valid(t){
   const place = id=>points.has(id)&&!get(id).hostel
   const validMeals=d=>d.meals===undefined||!!(d.meals&&typeof d.meals==='object'&&!Array.isArray(d.meals)&&
     Object.entries(d.meals).every(([id,slot])=>get(id)?.food&&d.via.includes(id)&&Number.isInteger(slot)&&slot>0&&slot<mealLabels.length))
-  return t!=null && hasCity(t.start) && (t.end===-1||hasCity(t.end)) && [1,-1].includes(t.dir) &&
+  if(!t||t.manual!==undefined&&t.manual!==true)return false
+  const manual=t.manual===true
+  const finish=t.end===-1?t.start:t.end
+  return (hasCity(t.start)||manual&&t.start===-1) && (hasCity(t.end)||t.end===-1&&hasCity(t.start)||manual&&t.end===-2) && [1,-1].includes(t.dir) &&
     Array.isArray(t.days)&&validLength(t.days.length)&&validClock(t.clock)&&validParty(t)&&
     (t.date===''||!!shiftDate(t.date,t.days.length-1))&&
-    typeof t.mode==='string' && Object.hasOwn(modes,t.mode) && t.from===cityPoint(t.start,t.mode==='rail') &&
+    typeof t.mode==='string' && Object.hasOwn(modes,t.mode) && t.from===(manual?endpoint(t.start):cityPoint(t.start,t.mode==='rail')) &&
     t.days.every((d,i)=>d && typeof d.mode==='string' && Object.hasOwn(modes,d.mode) &&
       (d.stay===undefined||(i<t.days.length-1&&get(d.stay)?.hostel)) &&
       (d.room===undefined||(i<t.days.length-1&&roomTypes.has(d.room))) &&
-      place(d.to)&&!get(d.to).food && Array.isArray(d.via)&& d.via.length<=maxVisits && d.via.every(place)&&validMeals(d)&&validTimes(d,get)) &&
-    t.days.at(-1).to===cityPoint(t.end<0?t.start:t.end,t.mode==='rail')
+      (manual?d.to===(i===t.days.length-1?endpoint(finish):'')&&!d.times?.['']:place(d.to)&&!get(d.to).food) &&
+      Array.isArray(d.via)&& d.via.length<=maxVisits && d.via.every(place)&&validMeals(d)&&validTimes(d,get)) &&
+    (manual||t.days.at(-1).to===cityPoint(finish,t.mode==='rail'))
 }
 // Append an optional hostel to the original destination field. Unchanged trips
 // keep the old format, including IDs containing Chinese characters.
@@ -400,7 +427,7 @@ export function encode(t){
     packTime(d.stay?d.to+'~'+d.stay:d.to,d.times?.[d.to],stopKeys),
     ...d.via.map(id=>packTime(d.meals?.[id]?id+':'+d.meals[id]:id,d.times?.[id],stopKeys))
   ].join(',')
-  const record=[t.start,t.end,t.dir,packParty(packTime(t.mode,t.clock,clockKeys),t),t.date,t.from,...t.days.map(visit)].join('|')
+  const record=[t.manual?'m'+t.start:t.start,t.end,t.dir,packParty(packTime(t.mode,t.clock,clockKeys),t),t.date,t.from,...t.days.map(visit)].join('|')
   const bytes=new TextEncoder().encode(record)
   let binary=''
   for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192))
@@ -455,7 +482,8 @@ export function decode(code){
       }
       return d
     })
-    return restore({start:+a,end:+b,dir:+c,mode,date,from,days,...party,...(clock?{clock}:{})})
+    const route=a.startsWith('m')?{manual:true,start:+a.slice(1)}:{start:+a}
+    return restore({...route,end:+b,dir:+c,mode,date,from,days,...party,...(clock?{clock}:{})})
   }catch{return null}
 }
 export function navigation(ids,mode){

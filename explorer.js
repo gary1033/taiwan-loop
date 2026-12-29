@@ -18,7 +18,7 @@ export function explorerPanel(d,days,view,index,undo){
   const towns=region?Array.from(food?new Set(index.records.foods.filter(r=>r.county===view.scope).map(r=>r.town)):index.areas.get(view.scope)).sort((a,b)=>a.localeCompare(b,'zh-TW')):[]
   const count=days.filter(day=>day.stay).length
   const area=stay?'抵達點附近':'沿途推薦'
-  const stage=stay?`<span class="night-badge">第 ${d.i+1} 晚</span><h2>${esc(get(d.base).city)}</h2>`:dayBadge(d)+`<h2>${routeTitle(d)}</h2>`
+  const stage=stay?`<span class="night-badge">第 ${d.i+1} 晚</span><h2>${esc(get(d.base)?.city||'選擇住宿')}</h2>`:dayBadge(d)+`<h2>${routeTitle(d)}</h2>`
   const tab=(value,title)=>`<button data-action="anchor" data-id="${esc(value)}" aria-pressed="${view.scope===value}" title="${esc(title)}">${esc(trim(title,10))}</button>`
   const choices=types[view.type].map(t=>option(t,t,view.filter)).join('')
   const restrictions=[view.filter,...view.features].filter(Boolean)
@@ -40,7 +40,7 @@ export function explorerPanel(d,days,view,index,undo){
     </div>
     <div class="filters">
       <select id="scope" aria-label="選擇沿途站點或縣市">
-        ${option('route',area,view.scope)}${option('all','全台本島',view.scope)}
+        ${(stay?d.base:anchors.length)?option('route',area,view.scope):''}${option('all','全台本島',view.scope)}
         <optgroup label="各站附近">${anchors.map(id=>option(id,get(id).name+'附近',view.scope)).join('')}</optgroup>
         <optgroup label="依縣市挑選">${counties.map(c=>option(c,c,view.scope)).join('')}</optgroup>
       </select>
@@ -48,7 +48,7 @@ export function explorerPanel(d,days,view,index,undo){
       ${stay?`<button data-action="services" class="service-filter" aria-label="篩選旅宿類型和設施" aria-pressed="${!!restrictions.length}"><span>${esc(caption)}</span>${icon('sliders-horizontal',15)}</button>`:
         `<select id="filter" aria-label="${food?'美食類型':'景點類型'}">${option('','所有類型',view.filter)}${choices}</select>`}
     </div>
-    ${!stay&&!region?`<div class="anchor-scroll" aria-label="各站附近${food?'美食':'景點'}">${tab('route','沿途')+anchors.map(id=>tab(id,get(id).name)).join('')}</div>`:''}
+    ${!stay&&!region&&anchors.length?`<div class="anchor-scroll" aria-label="各站附近${food?'美食':'景點'}">${tab('route','沿途')+anchors.map(id=>tab(id,get(id).name)).join('')}</div>`:''}
     ${stay?`<div class="night-summary"><button data-action="nights">${icon('bed-double',16)}已選 ${count} / ${days.length-1} 晚 ${icon('chevron-right',14)}</button>
       <span>${d.date?dateText(d.date)+' · ':''}選入行程不會訂房</span></div>`:''}
     ${food?'<div id="dish-choices"></div>':''}
@@ -84,7 +84,7 @@ export function resultList(page,total,view,d,favorites,full,days,index,wider){
     const kind=stay?p.kind:tags[0]
     const favorite=favorites.has(p.id)
     const previous=stay||selected?null:days.find(day=>day.stops.some(stop=>index.byId.get(stop)===row))
-    const place=trim(get(anchor).name,9)
+    const place=anchor?trim(get(anchor).name,9):''
     const nearby=stay&&anchor===d.base?'距抵達點':`距${esc(place)}`
     const hints=stay?[...p.tags].sort((a,b)=>Number(view.features.includes(b))-Number(view.features.includes(a))).slice(0,3):[]
     const included=selected?'已選':stay?(change?'更換':'選入'):'加入'
@@ -99,7 +99,7 @@ export function resultList(page,total,view,d,favorites,full,days,index,wider){
         <button data-action="detail-point" data-id="${id}" class="candidate-desc">
           ${food?`<span class="dish-name">${icon('utensils',13)} ${p.dishes.map(esc).join('、')}${selected&&d.meals[p.id]?' · '+mealLabels[d.meals[p.id]]:''}</span>`:''}
           <span>${esc(p.area)}<i></i>${esc(kind)}</span>
-          <span class="near">${!stay&&selected&&p.id===anchor?'已排入當日行程':nearby+' · 直線 '+metric(km)}</span>
+          <span class="near">${!anchor?(selected?'已加入行程':stay?'可選為當晚住宿':'可加入當日行程'):!stay&&selected&&p.id===anchor?'已排入當日行程':nearby+' · 直線 '+metric(km)}</span>
           ${row.station&&(d.mode==='rail'||view.features.includes(nearRail))?`<span>${icon('train-front',14)} ${stationText(row.station)}</span>`:''}
           ${previous?`<span class="elsewhere">第 ${previous.i+1} 天已安排</span>`:''}
           ${food?restNote(p,d.date):''}
@@ -139,7 +139,7 @@ export function pointInfo(p,d,item,favorites,view,full,occupied){
       <dt>地址</dt><dd>${esc(p.area+p.street)}</dd>
       ${phone?`<dt>電話</dt><dd><a href="tel:${phone}">${esc(p.phone)}</a></dd>`:''}
       <dt>登記</dt><dd>${esc(p.license)}</dd>
-      ${bedtime||selected?`<dt>距離</dt><dd>距${esc(get(d.base).name)}直線 ${metric(distance(p.id,d.base))}</dd>`:''}
+      ${(bedtime||selected)&&d.base?`<dt>距離</dt><dd>距${esc(get(d.base).name)}直線 ${metric(distance(p.id,d.base))}</dd>`:''}
       ${item?.station?`<dt>沿線台鐵</dt><dd>${stationText(item.station)}</dd>`:''}
     </dl>
     ${link(stayLink(p),'台灣旅宿網 '+icon('external-link',15),'source-link')}
@@ -153,7 +153,7 @@ export function pointInfo(p,d,item,favorites,view,full,occupied){
   let foot=''
   if(view&&!selected){
     const after=stay?d.base:insertion(d,p.id).after
-    foot=`<p class="insert-hint">${stay?'當日最後一站為':'預計排在'}${esc(get(after).name)}${stay?'，隔天從旅宿出發。':'之後，可再調整。'}</p>
+    foot=`<p class="insert-hint">${after?(stay?'當日最後一站為':'預計排在')+esc(get(after).name)+(stay?'，隔天從旅宿出發。':'之後，可再調整。'):stay?'隔天從旅宿出發。':'將成為當天的第一站。'}</p>
       <button class="primary wide-action" data-action="${stay?'choose-stay':'include'}" data-id="${id}" ${!stay&&full?'disabled':''}>${icon(stay?'bed-double':'plus')}${stay?(d.stay?'更換第 ':'選為第 ')+(d.i+1)+' 晚住宿':full?'當天已達 12 個中途站':'加入第 '+(d.i+1)+' 天'}</button>`
   }
   if(selected&&stay)foot+=`<button data-action="drop-stay" data-night="${d.i}" class="sub-action">移除第 ${d.i+1} 晚住宿</button>`

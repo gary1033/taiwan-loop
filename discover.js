@@ -121,6 +121,11 @@ export function buildIndex(){
 
 // Order only the new visit. All manually arranged stops keep their relative order.
 export function insertion(day,id,slot=0){
+  if(day.manual){
+    const index=day.visits
+    const next=day.offset+index
+    return {index,extra:0,after:day.stops[next-1],before:day.stops[next]}
+  }
   const stops=day.stay?day.stops.slice(0,-1):day.stops
   let cost=Infinity,index=0,penalty=Infinity
   for(let j=1;j<stops.length;j++){
@@ -147,8 +152,8 @@ export function search(index,day,options,favorites=new Set()){
   const region=food&&words.map(regionTerm).find(Boolean)
   const isAnchor=!!get(scope)
   const around=stay?day.base:day.to
-  const anchors=isAnchor?[scope]:stay?[around]:Array.from(new Set(day.stops))
-  const byRoute=scope==='route'&&!stay&&!words.length&&!saved
+  const anchors=isAnchor?[scope]:stay?(around?[around]:[]):Array.from(new Set(day.stops))
+  const byRoute=anchors.length>0&&scope==='route'&&!stay&&!words.length&&!saved
   const selected=new Set(day.stops.map(id=>index.byId.get(id)))
   const results=[]
   for(const row of index.records[type]){
@@ -170,7 +175,7 @@ export function search(index,day,options,favorites=new Set()){
     }))continue
     if(!stay&&(byRoute||isAnchor)&&!words.length&&!saved&&selected.has(row)&&!options.added?.has(p.id))continue
     if(byRoute&&!filter&&(/服務中心|遊客中心|公車站|停車場|轉運站|休息區|自行車路線起點/.test(p.name)||p.station!=null))continue
-    let km=Infinity,anchor
+    let km=anchors.length?Infinity:0,anchor
     for(const id of anchors){
       const d=distance(p.id,id)
       if(d<km){km=d;anchor=id}

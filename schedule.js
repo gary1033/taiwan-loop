@@ -1,6 +1,6 @@
 import {dateSpan,durationText,maxDays,shiftDate,validDate,validLength} from './calendar.js'
 import {customized,reschedule} from './reschedule.js'
-import {get,plan,describe,modes} from './planner.js'
+import {get,plan,describe,modes,resizeManual} from './planner.js'
 import {esc,icon} from './ui.js'
 import {bindParty,partyFields} from './party-ui.js'
 import {setParty} from './party.js'
@@ -37,7 +37,7 @@ export function bindSchedule(form,trip,apply){
   const length=field('duration'),start=field('date'),end=field('until')
   const box=form.querySelector('.keep-custom'),keep=field('keep')
   const submit=form.querySelector('[type=submit]'),preview=form.querySelector('#preview'),note=form.querySelector('#planNote')
-  const edited=customized(trip)
+  const edited=!trip.manual&&customized(trip)
   const readParty=bindParty(form)
   const nights=trip.days.filter(d=>d.stay).length
   let draft
@@ -81,6 +81,19 @@ export function bindSchedule(form,trip,apply){
     if(!group)return error('請確認同行人數。')
     if(date&&end.value&&end.value<date)return error('回程日期不能早於出發日期。')
     if((date||end.value)&&(!validDate(date)||shiftDate(date,n-1)!==end.value||!end.value))return error('請確認起訖日期，或清除日期後只設定天數。')
+    if(trip.manual){
+      if(cfg.start<0&&cfg.end===-1)return error('請先選擇出發地，或將終點留白。')
+      const value=resizeManual(trip,cfg,n)
+      if(!value)return error('縮短後會移除已選地點或住宿。請先將它們移到保留的日期，或移除後再縮短。')
+      setParty(value,group.people,group.room)
+      draft={value,replan:false,resized}
+      preview.hidden=false
+      preview.textContent=durationText(n)+' · '+group.people+' 人同行'
+      note.classList.remove('warning')
+      note.textContent='起訖地點都能留白。只會排入你選的地點，增加天數會新增空白日。'
+      submit.disabled=false
+      return
+    }
     const replan=routeChanged||((resized||modeChanged)&&!(preserve&&keep.checked))
     const value=replan?plan(cfg,n):resized||modeChanged?reschedule(trip,n,date,cfg.mode):{...trip,date}
     if(!value)return error('縮短後無法保留所有地點。請增加天數，或取消勾選，讓網站重新規劃。')

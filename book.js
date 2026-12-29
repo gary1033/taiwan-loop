@@ -61,29 +61,34 @@ async function routeArt(days){
       ctx.fillText(label,x,y+.35)
     }
   }
-  const first=location(days[0].from)
-  const marked=[first]
+  const origin=days.find(d=>d.from)?.from
+  const first=origin&&location(origin)
+  const marked=first?[first]:[]
   for(const d of days){
+    if(!d.to)continue
     const p=location(d.to)
     const label=days.length<=15&&marked.every(b=>Math.hypot(b[0]-p[0],b[1]-p[1])>19)
     if(label)marked.push(p)
     pin(p,d.color,label?9:3,label?String(d.i+1):'')
   }
-  pin(first,'#143f50',10,'')
-  ctx.fillStyle='white'
-  ctx.fillRect(first[0]-3.5,first[1]-5.5,1.5,11)
-  ctx.fillRect(first[0]-2.5,first[1]-5.5,6.5,5.5)
+  if(first){
+    pin(first,'#143f50',10,'')
+    ctx.fillStyle='white'
+    ctx.fillRect(first[0]-3.5,first[1]-5.5,1.5,11)
+    ctx.fillRect(first[0]-2.5,first[1]-5.5,6.5,5.5)
+  }
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.94))
   return new Uint8Array(await blob.arrayBuffer())
 }
 
 function stop(d,r){
   const p=get(r.id),slot=d.meals[p.id],last=r.j===d.stops.length-1
-  const tag=!r.j?'出發':p.hostel?'住宿':p.food?mealLabels[slot]||'用餐':last?(d.last?'終點':'抵達點'):p.station!=null?'車站':'景點'
-  const kind=!r.j?'start':p.hostel?'bed':p.food?'food':'place'
+  const departure=!r.j&&!r.visit&&d.offset!==0
+  const tag=departure?'出發':p.hostel?'住宿':p.food?mealLabels[slot]||'用餐':last&&!r.visit?(d.last?'終點':'抵達點'):p.station!=null?'車站':'景點'
+  const kind=departure?'start':p.hostel?'bed':p.food?'food':'place'
   const info=[]
   const date=onDate(d.date,r.begin)
-  if(r.j){
+  if(!departure){
     if(p.hostel)info.push((p.area||'')+(p.street||''),p.phone||'')
     else if(p.food){
       info.push(p.dishes.join('、'))
@@ -96,7 +101,7 @@ function stop(d,r){
   return {
     name:p.name,tag,kind,info:info.filter(Boolean).join('  /  '),area:p.area||p.city,
     arrival:timeText(r.arrival),leave:r.leave===r.arrival?'':timeText(r.leave),
-    stay:r.j&&p.hostel?'需求 '+d.group.summary:r.minutes?(p.food?'用餐 ':'停留 ')+period(r.minutes):'',leg:r.j?period(r.leg):'',
+    stay:!departure&&p.hostel?'需求 '+d.group.summary:r.minutes?(p.food?'用餐 ':'停留 ')+period(r.minutes):'',leg:r.j?period(r.leg):'',
     url:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.lat+','+p.lon),
     warn:r.late>0||weeklyRest(p,date)
   }
@@ -113,7 +118,7 @@ function bookDay(d,previous){
   if(!s.meals&&s.total>=240)notes.push('未計用餐時間')
   if(!d.last&&!d.stay)notes.push('尚未選住宿')
   return {
-    number:d.i+1,color:d.color,date:dateText(d.date),from:get(d.from).city,to:get(d.to).city,km:d.km,
+    number:d.i+1,color:d.color,date:dateText(d.date),from:get(d.from)?.city||'',to:get(d.to)?.city||'',km:d.km,
     need:d.last?'':d.group.summary,
     mode:modes[d.mode].label,start:timeText(s.start),finish:timeText(s.finish),end:timeText(s.end),
     pace:levelText(s),level:s.level,total:period(s.total),parts:parts.map(([label,n])=>label+' '+period(n)),
@@ -124,7 +129,7 @@ export function bookData(trip,days,base){
   const code=encode(trip)
   return {
     title:trip.end===-1||trip.start===trip.end?'台灣環島行程':'台灣旅行計畫',people:trip.people??1,
-    from:get(trip.from).city,to:get(days.at(-1).to).city,direction:trip.dir===1?'順時針':'逆時針',
+    from:get(days.find(d=>d.from)?.from)?.city||'',to:get(days.findLast(d=>d.to)?.to)?.city||'',direction:trip.manual?'自由行':trip.dir===1?'順時針':'逆時針',
     mode:days.every(d=>d.mode===trip.mode)?modes[trip.mode].label:'混合交通',
     date:trip.date?rangeText(trip.date,days.length):'未指定日期',
     duration:durationText(days.length),distance:days.reduce((n,d)=>n+d.km,0).toLocaleString('en-US'),

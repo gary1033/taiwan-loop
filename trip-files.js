@@ -12,8 +12,14 @@ export function fileStem(trip){
 }
 export function tripLabel(t){
   const mode=t.days.every(d=>d.mode===t.mode)?modes[t.mode].label:'混搭'
-  const route=t.end<0||t.start===t.end?get(t.from).city+'出發環島':get(t.from).city+'到'+get(t.days.at(-1).to).city
+  const route=t.manual?manualLabel(t):t.end<0||t.start===t.end?get(t.from).city+'出發環島':get(t.from).city+'到'+get(t.days.at(-1).to).city
   return route+' · '+durationText(t.days.length)+' · '+mode+' · '+(t.people??1)+' 人'
+}
+export function manualLabel(t){
+  const all=[t.from,...t.days.flatMap(d=>[...d.via,d.to,d.stay])].filter(Boolean)
+  if(!all.length)return '尚未加入地點'
+  const first=get(all[0]).city,last=get(all.at(-1)).city
+  return first===last?first:first+' → '+last
 }
 export function tripInfo(t){
   const meals=t.days.flatMap(d=>d.via).filter(id=>get(id).food).length

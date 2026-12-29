@@ -1,8 +1,8 @@
 import {dishPicker,mealField,menuDetail,restNote} from './food-ui.js'
 import {calendarFields,scheduleFooter,bindSchedule} from './schedule.js'
-import {durationText,rangeText,mealLabels,setMeal,removeMeal,maxVisits,weeklyRest} from './calendar.js'
+import {durationText,rangeText,mealLabels,setMeal,removeMeal,maxVisits,maxDays,weeklyRest} from './calendar.js'
 import {Atlas} from './atlas.js'
-import {modes,cityNames,defaults,setup,get,plan,describe,describeDay,valid,navigation,distance,decode,encode,restore} from './planner.js'
+import {modes,cityNames,defaults,setup,get,plan,describe,describeDay,valid,navigation,distance,decode,encode,restore,resizeManual} from './planner.js'
 import {buildIndex,search,browse,insertion,counties} from './discover.js'
 import {pageSize,explorerPanel,summary,resultList,pointInfo,guideDetail,facilityForm} from './explorer.js'
 import {esc,icon,btn,link,dateText,routeTitle,dayBadge,metric,trim} from './ui.js'
@@ -13,6 +13,7 @@ import {foodFive,foodWeek} from './sample.js'
 import {openFiles} from './files-ui.js'
 import {createCloud} from './cloud-ui.js'
 import {localProjects,mountProjects} from './projects.js'
+import {customized} from './reschedule.js'
 import {onDate,setTime,timeText} from './timing.js'
 import {editTimes,timingLink,dayCaption,dayClock,stopClock,candidateClock,plannedClock,levelText} from './timing-ui.js'
 
@@ -96,8 +97,8 @@ function overview(){
     <div class="summary${days.length>=100?' long-summary':''}"><span><button class="set-duration" data-action="settings-duration" aria-label="更改旅行天數和日期">${icon('calendar-days',16)}${durationText(days.length)}${icon('chevron-down',13)}</button></span><span>${icon('route',16)}約 ${total.toLocaleString()} km</span><span>${icon('map-pin',16)}${count} 站</span></div>
   </section>
   <div class="choices">
-    ${chip('settings-start','map-pin',cityNames[trip.start]+'出發')}
-    ${chip('settings-dir',trip.dir===1?'rotate-cw':'rotate-ccw',direction)}
+    ${chip('settings-start','map-pin',trip.start<0?'出發地':cityNames[trip.start]+'出發')}
+    ${trip.manual?chip('settings-end','flag',trip.end===-2?'終點':trip.end<0?'回出發地':cityNames[trip.end]):chip('settings-dir',trip.dir===1?'rotate-cw':'rotate-ccw',direction)}
     ${chip('settings-mode',modeName()==='混搭'?'route':modes[trip.mode].icon,modeName())}
   </div>
   <div class="trip-tools">
@@ -108,9 +109,16 @@ function overview(){
     <div class="date-title">${trip.date?'':'<h2>每日行程</h2>'}<button data-action="settings-date" class="date-shortcut">${icon('calendar-days',15)}${period}</button></div>
     <div>${undo?btn('undo','復原上次修改','undo-2'):''}<button class="edit-link" data-action="settings">${icon('sliders-horizontal',17)}行程設定</button></div>
   </div>
-  ${timingLink(days)}
+  ${!shared&&!trip.manual&&!customized(trip)?`<button class="clear-default" data-action="clear-default">${icon('list-plus',17)}清除預設路線，自己排</button>`:''}
+  ${count?timingLink(days):`<div class="blank-intro"><div class="first-target"><strong>加入第一站</strong>
+    ${nights?`<select id="first-day" aria-label="選擇加入地點的日期">${days.map(d=>`<option value="${d.i}">第 ${d.i+1} 天 ${dateText(d.date)}</option>`).join('')}</select>`:''}</div>
+    <div><button data-action="sights" data-when="0">${icon('compass',17)}挑景點</button>
+    <button data-action="foods" data-when="0">${icon('utensils',17)}找美食</button>
+    ${nights?`<button data-action="stays" data-when="0">${icon('bed-double',17)}選住宿</button>`:''}</div></div>`}
   <div class="day-list">
-  ${days.map(d=>`<button class="day-row" data-day="${d.i}" aria-label="第 ${d.i+1} 天，${esc(get(d.from).city)}到${esc(get(d.to).city)}，${timeText(d.schedule.start)} 出發，約 ${timeText(d.schedule.finish)} 結束，${levelText(d.schedule)}，查看或編輯行程">
+  ${days.map(d=>!d.stops.length?`<button class="day-row empty-day" data-day="${d.i}" aria-label="第 ${d.i+1} 天，尚未安排，新增地點">
+      ${dayBadge(d)}<span>${dateText(d.date)||'尚未安排'}</span>${icon('plus',20)}新增地點</button>`:
+    `<button class="day-row" data-day="${d.i}" aria-label="第 ${d.i+1} 天，${esc(get(d.from).city)}到${esc(get(d.to).city)}，${timeText(d.schedule.start)} 出發，約 ${timeText(d.schedule.finish)} 結束，${levelText(d.schedule)}，查看或編輯行程">
       <img alt="" src="assets/${d.photo}.jpg">
       <span class="day-copy">
         <span class="day-name">${dayBadge(d)} <strong>${routeTitle(d)}</strong></span>
@@ -122,12 +130,18 @@ function overview(){
       ${icon('chevron-right',20)}
     </button>`).join('')}
   </div>
-  <div class="overview-buttons"><button data-action="edit" class="edit-all">${icon('pencil-line')}編排行程</button>
-  ${nights?`<button data-action="nights" class="edit-all">${icon('bed-double')}住宿 ${days.filter(d=>d.stay).length}/${nights} 晚</button>`:`<button data-action="foods" class="edit-all">${icon('utensils')}挑選美食</button>`}</div>
+  <div class="overview-buttons">${trip.manual?`<button data-action="add-day" class="edit-all" ${days.length>=maxDays?'disabled':''}>${icon('plus')}增加一天</button>`:`<button data-action="edit" class="edit-all">${icon('pencil-line')}編排行程</button>`}
+  ${!count?`<button data-action="time" data-when="-1" class="edit-all">${icon('clock-3')}時間設定</button>`:nights?`<button data-action="nights" class="edit-all">${icon('bed-double')}住宿 ${days.filter(d=>d.stay).length}/${nights} 晚</button>`:`<button data-action="foods" class="edit-all">${icon('utensils')}挑選美食</button>`}</div>
   ${days.some(d=>d.min>480||d.mode==='bike'&&d.km>100)?'<p class="mode-note">部分天數移動時間較長，可增加天數或分段搭火車。</p>':''}
-  ${shared?'':`<div class="example-links">${icon('utensils',16)}美食範例
+  ${shared||trip.manual?'':`<div class="example-links">${icon('utensils',16)}美食範例
     <a href="#food-five" class="example-link" aria-label="試看五天美食行程">5 天 4 夜${icon('chevron-right',15)}</a>
     <a href="#food-week" class="example-link" aria-label="試看七天美食行程">7 天 6 夜${icon('chevron-right',15)}</a></div>`}`
+  if($('first-day'))$('first-day').onchange=e=>{
+    for(const b of panel.querySelectorAll('.blank-intro button')){
+      b.dataset.when=e.target.value
+      b.disabled=b.dataset.action==='stays'&&days[+e.target.value].last
+    }
+  }
 }
 function detail(){
   const d=days[active], mode=modes[d.mode]
@@ -147,15 +161,15 @@ function detail(){
     </div>
     <div class="day-heading">${dayBadge(d)}<h2>${routeTitle(d)}</h2><small>${dateText(d.date)}</small></div>
     <div class="day-facts">${chip('day-mode',mode.icon,mode.label)}<span>約 ${d.km} km</span><span>${d.schedule.total?'共 ':''}${duration(d.schedule.total)}</span></div>
-    ${dayClock(d,days[active-1])}
+    ${d.stops.length?dayClock(d,days[active-1]):'<p class="empty-hint">還沒有地點，從下方加入第一站。</p>'}
     ${editing?'<div class="editing-hint">用上下箭頭調整順序，或把景點和美食移到其他天。</div>':''}
     <ol class="timeline" style="--accent:${d.color}">
     ${d.stops.map((id,j)=>{
       const p=get(id), count=trip.days[active].via.length
-      const end=j===d.stops.length-1, intermediate=j>0&&j<=count, arrival=j===count+1
-      const label=!j?'出發':end?(d.last?'終點':p.hostel?'住宿':'抵達點'):''
+      const end=j===d.stops.length-1, intermediate=j>=d.offset&&j<d.offset+count, arrival=!trip.manual&&j===count+1
+      const label=intermediate?'':p.hostel&&d.stay===id?'住宿':!j&&d.offset?'出發':end?(d.last?'終點':p.hostel?'住宿':'抵達點'):''
       const tools=intermediate&&editing?`<div class="row-tools">
-        ${btn('up','往前移','arrow-up',j===1?'disabled':'')}${btn('down','往後移','arrow-down',j===count?'disabled':'')}
+        ${btn('up','往前移','arrow-up',j===d.offset?'disabled':'')}${btn('down','往後移','arrow-down',j===count+d.offset-1?'disabled':'')}
         ${days.length>1?'<button class="move" data-action="move">換天</button>':''}${btn('remove','移除此站','trash-2')}
       </div>`:''
       return `<li data-index="${j}"><b>${j+1}</b><div>
@@ -163,13 +177,13 @@ function detail(){
         ${stopClock(d,j)}
         ${p.food?`<div class="planned-food">${mealField(id,d.meals[id],true)}<span>${p.dishes.map(esc).join('、')}</span></div>${restNote(p,onDate(d.date,d.schedule.rows[j].begin))}`:''}
         ${!editing&&p.note?'<p>'+esc(p.note)+'</p>':''}
-        ${p.hostel?`<p>${esc(p.area+p.street)}</p>${end?`<button class="stay-demand" data-action="nights">${d.group.people} 人 · ${d.group.summary}　分房</button>`:''}`:''}
+        ${p.hostel?`<p>${esc(p.area+p.street)}</p>${end&&d.stay===id?`<button class="stay-demand" data-action="nights">${d.group.people} 人 · ${d.group.summary}　分房</button>`:''}`:''}
         ${tools}
         <div class="stop-actions">
           ${!editing?`<button data-action="nearby" data-id="${esc(id)}">${icon('compass',15)}附近景點</button>`:''}
           ${!editing?`<button data-action="foods" data-id="${esc(id)}">${icon('utensils',15)}附近美食</button>`:''}
           ${arrival&&!d.last?`<button data-action="overnight">${icon('flag',14)}更換抵達點</button>`:''}
-          ${end&&p.hostel?'<button data-action="drop-stay">移除住宿</button>':''}
+          ${end&&p.hostel&&d.stay===id?'<button data-action="drop-stay">移除住宿</button>':''}
         </div>
         </div>${!editing||!intermediate?btn('point',p.hostel?'住宿資訊':p.food?'美食資訊':'景點資訊','chevron-right'):''}</li>`
     }).join('')}
@@ -190,12 +204,12 @@ function drawDays(night){
   const name=d=>night?'第 '+(d.i+1)+' 晚':'Day '+(d.i+1)
   // Night labels also need room for a checkmark when a hostel is selected.
   const long=entries.length>5||(night&&entries.length>=4)
-  const buttons=entries.map(d=>`<button style="--accent:${d.color}" data-day="${d.i}" aria-pressed="${active===d.i}" title="${name(d)} ${dateText(d.date)} ${esc(get(d.to).name)}">${night&&d.stay?icon('check',13):'<i></i>'}${name(d)}</button>`).join('')
+  const buttons=entries.map(d=>`<button style="--accent:${d.color}" data-day="${d.i}" aria-pressed="${active===d.i}" title="${name(d)} ${dateText(d.date)} ${esc(get(d.to)?.name||'尚未安排')}">${night&&d.stay?icon('check',13):'<i></i>'}${name(d)}</button>`).join('')
   const all=`<button data-day="-1" aria-pressed="${active===-1}">${icon('map',16)}全程</button>`
   box.classList.toggle('many-days',long)
   box.classList.toggle('triple-days',entries.length>=100)
   if(!long){box.innerHTML=all+buttons;return}
-  const options=entries.map(d=>`<option value="${d.i}" ${d.i===active?'selected':''}>${name(d)}　${dateText(d.date)} ${esc(get(d.from).city)} → ${esc(get(d.to).city)}</option>`).join('')
+  const options=entries.map(d=>`<option value="${d.i}" ${d.i===active?'selected':''}>${name(d)}　${dateText(d.date)} ${esc(get(d.from)?.city||'尚未安排')}${d.to?' → '+esc(get(d.to).city):''}</option>`).join('')
   box.innerHTML=all+`<div class="day-rail">${buttons}</div><label class="day-jump">${icon('calendar-days',17)}${icon('chevron-down',12)}
     <select aria-label="快速跳到指定${night?'晚':'天'}" id="jump-day"><option value="" disabled ${active<0?'selected':''}>選擇日期</option>${options}</select></label>`
   const rail=box.querySelector('.day-rail')
@@ -259,16 +273,15 @@ function settings(onlyDay=false,focus='',first=false){
   ${first?'<p class="project-summary">'+esc(projectName())+' · '+(trip.people??1)+' 人同行</p>':''}
   ${onlyDay?'':calendarFields(trip)}
   ${onlyDay?'':`<div class="field-grid">
-   <label>出發地<select name="start">${cityOptions(trip.start)}</select></label>
-   <label>終點<select name="end"><option value="-1">回到出發地</option>${cityOptions(trip.end)}</select></label>
+   <label>出發地<select name="start">${trip.manual?'<option value="-1">不指定</option>':''}${cityOptions(trip.start)}</select></label>
+   <label>終點<select name="end">${trip.manual?'<option value="-2">不指定</option>':''}<option value="-1" ${trip.end===-1?'selected':''}>回到出發地</option>${cityOptions(trip.end)}</select></label>
   </div>
-  <fieldset><legend>環島方向</legend><div class="directions">
+  ${trip.manual?'<input type="hidden" name="dir" value="1">':`<fieldset><legend>環島方向</legend><div class="directions">
     <label><input type="radio" name="dir" value="1" ${trip.dir===1?'checked':''}>${icon('rotate-cw')}順時針</label>
     <label><input type="radio" name="dir" value="-1" ${trip.dir===-1?'checked':''}>${icon('rotate-ccw')}逆時針</label>
-  </div></fieldset>`}
+  </div></fieldset>`}`}
   <fieldset><legend>${onlyDay?'':'主要'}交通方式</legend>${modeOptions(mode)}</fieldset>
   <p id="hint">${modes[mode].hint}</p>
-  ${first?'<label class="suggest-stops"><input type="checkbox" name="suggest" checked>自動排入沿途推薦景點</label>':''}
   ${onlyDay?'':scheduleFooter}
   <button type="submit" class="primary wide-action">${onlyDay?'套用至當天':'套用設定'}</button></form>`)
   const form=$('settings')
@@ -285,12 +298,9 @@ function settings(onlyDay=false,focus='',first=false){
   }
   modal.classList.add('schedule-modal')
   bindSchedule(form,trip,(value,replan,resized)=>{
-    if(first&&!form.elements.suggest.checked){
-      value.days=value.days.map(d=>({...d,via:[],meals:undefined,times:undefined}))
-    }
     modal.close()
     active=-1;editing=false;view=null;panel.scrollTop=0
-    commit(value,replan?'已重新規劃 '+value.days.length+' 天行程':resized?'已調整天數，請核對各站和住宿日期':'設定已儲存')
+    commit(value,trip.manual?'設定已儲存':replan?'已重新規劃 '+value.days.length+' 天行程':resized?'已調整天數，請核對各站和住宿日期':'設定已儲存')
   })
   if(focus)form.querySelector('[name='+focus+']'+(['dir','mode'].includes(focus)?':checked':''))?.focus({preventScroll:true})
 }
@@ -310,11 +320,11 @@ function showPoint(i,id){
     let j
     if(p.hostel){
       target.stay=id
-      j=target.via.length+2
+      j=target.via.length+day.offset+Number(!!target.to)
     }else{
       const {index}=insertion(day,id,slot)
       target.via.splice(index,0,id)
-      j=index+1
+      j=index+day.offset
     }
     const projected=describeDay(value,i)
     return {html:candidateClock(projected,j),date:onDate(day.date,projected.schedule.rows[j].begin)}
@@ -330,7 +340,7 @@ function showPoint(i,id){
   if(p.food&&$('menu-detail'))menuDetail(p,$('menu-detail'),date)
   if(p.food&&$('meal-slot'))$('meal-slot').onchange=e=>{
     const {after}=insertion(day,id,+e.target.value)
-    modal.querySelector('.insert-hint').textContent='預計排在'+get(after).name+'之後，可再調整。'
+    modal.querySelector('.insert-hint').textContent=after?'預計排在'+get(after).name+'之後，可再調整。':'將成為當天的第一站。'
     if($('extra-time')){
       const result=preview(+e.target.value)
       $('extra-time').innerHTML=result.html
@@ -365,6 +375,7 @@ function explore(type,i=active,scope='route',town=''){
 function showBrowser(refit){
   const d=days[active]
   if(get(view.scope)&&!d.stops.includes(view.scope))view.scope='route'
+  if(view.scope==='route'&&!(view.type==='stays'?d.base:d.stops.length))view.scope='all'
   panel.innerHTML=explorerPanel(d,days,view,directory,undo)
   const field=$('find')
   field.oninput=()=>{
@@ -465,15 +476,15 @@ function addVisit(id,confirmed=false,slot=0){
   if(p.food)setMeal(t.days[active],id,slot)
   view.added.add(id)
   modal.close()
-  commit(t,'已排在'+trim(get(after).name,9)+'之後，可至行程調序')
+  commit(t,after?'已排在'+trim(get(after).name,9)+'之後，可至行程調序':'已加入第 '+(active+1)+' 天的第一站')
 }
 function chooseStay(id,confirmed=false){
   const d=days[active],p=get(id)
   if(!p?.hostel||d.last||d.stay===id)return
-  const km=distance(d.base,id)
+  const km=d.base?distance(d.base,id):0
   if(!confirmed&&(d.stay||km>15)){
     const message=d.stay?'將取代原選的'+esc(get(d.stay).name)+'。':''
-    return popup('確認第 '+(d.i+1)+' 晚住宿',`<p>${esc(p.name)}距${esc(get(d.base).name)}直線 ${metric(km)}。${message}隔天從這裡出發，不會送出訂房。</p>
+    return popup('確認第 '+(d.i+1)+' 晚住宿',`<p>${esc(p.name)}${d.base?'距'+esc(get(d.base).name)+'直線 '+metric(km):''}。${message}隔天從這裡出發，不會送出訂房。</p>
       <button class="primary wide-action" data-action="confirm-stay" data-id="${esc(id)}">${d.stay?'更換住宿':'選入行程'}</button>
       <button class="sub-action" data-action="close">再看看</button>`)
   }
@@ -488,7 +499,7 @@ function dropStay(i){
   if(!t.days[i]?.stay)return
   delete t.days[i].stay
   modal.close()
-  commit(t,'已移除住宿，隔天從'+trim(get(t.days[i].to).name,12)+'出發')
+  commit(t,t.manual?'已移除住宿':'已移除住宿，隔天從'+trim(get(t.days[i].to).name,12)+'出發')
 }
 function changeArrival(){
   const current=days[active]
@@ -737,22 +748,39 @@ function handle(action,el){
     case 'home':contract();select(-1);break
     case 'itinerary':contract();select(view?active:-1);break
     case 'return-day':modal.close();contract();select(i);break
-    case 'settings':case 'settings-duration':case 'settings-date':case 'settings-start':case 'settings-dir':case 'settings-mode':settings(false,action.split('-')[1]);break
+    case 'add-day':{
+      const t=resizeManual(trip,trip,days.length+1)
+      if(t)commit(t,'已新增第 '+t.days.length+' 天')
+      break
+    }
+    case 'settings':case 'settings-duration':case 'settings-date':case 'settings-start':case 'settings-end':case 'settings-dir':case 'settings-mode':settings(false,action.split('-')[1]);break
     case 'day-mode':settings(true);break
+    case 'clear-default':
+      popup('改成空白行程',`<p>清除這份行程的起訖地點和預設路線，保留日期、天數、交通方式與同行人數。${cloud.active?'共編旅伴也會看到變更。':''}可以復原上一步。</p>
+        <button class="primary wide-action" data-action="confirm-blank">確認改成空白行程</button>
+        <button class="sub-action" data-action="close">保留路線</button>`)
+      break
+    case 'confirm-blank':{
+      if(shared||trip.manual||customized(trip))return
+      const t={...trip,manual:true,start:-1,end:-2,dir:1,from:'',days:trip.days.map(d=>({mode:d.mode,to:'',via:[]}))}
+      modal.close()
+      commit(t,'已清除預設路線')
+      break
+    }
     case 'edit':
       if(active<0)select(0,true)
       else {editing=!editing; render(false)}
       break
-    case 'move':movePoint(index-1);break
+    case 'move':movePoint(index-days[active].offset);break
     case 'remove': case 'up': case 'down': {
       const t=copyTrip(trip)
       const list=t.days[active].via
-      const [id]=list.splice(index-1,1)
+      const [id]=list.splice(index-days[active].offset,1)
       if(action==='remove'){
         removeMeal(t.days[active],id)
         setTime(t.days[active],id,null)
       }
-      else list.splice(index-1+(action==='up'?-1:1),0,id)
+      else list.splice(index-days[active].offset+(action==='up'?-1:1),0,id)
       commit(t,action==='remove'?'已移除'+get(id).name:'')
       break
     }

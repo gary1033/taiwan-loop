@@ -26,11 +26,11 @@ export function nightPanel(days,shared,read,trip){
     const choice=trip.days[d.i].room
     return `<div class="one-night" data-night="${d.i}">
       <div class="night-head">
-        <div><b>第 ${d.i+1} 晚</b><span>${dateText(d.date)} ${esc(get(d.to).city)}</span></div>
+        <div><b>第 ${d.i+1} 晚</b><span>${dateText(d.date)} ${esc(get(d.to)?.city||'')}</span></div>
         <button type="button" class="edit-link" data-action="stays" data-when="${d.i}">${selected?'更換':'挑選青旅'}${icon('chevron-right',15)}</button>
       </div>
       ${selected?`<button class="night-name" data-action="bed-info" data-when="${d.i}" data-id="${selected.id}">${icon('bed-double',16)}${esc(selected.name)}</button>`:
-        `<p>${esc(get(d.base).name)}附近，尚未選住宿</p>`}
+        `<p>${d.base?esc(get(d.base).name)+'附近，':''}尚未選住宿</p>`}
       <div class="night-rooms">
         <select aria-label="第 ${d.i+1} 晚房型" data-night-room="${d.i}">
           <option value="" ${choice===undefined?'selected':''}>依全程 · ${base.type}</option>

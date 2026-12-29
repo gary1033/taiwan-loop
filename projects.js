@@ -1,9 +1,9 @@
 import {esc,icon} from './ui.js'
-import {get,defaults,plan,restore} from './planner.js'
+import {get,blankTrip,restore} from './planner.js'
 import {durationText,rangeText} from './calendar.js'
 import {setParty} from './party.js'
 import {bindParty,partyFields} from './party-ui.js'
-import {readBackup,tripLabel,versions,openVersion} from './trip-files.js'
+import {readBackup,tripLabel,manualLabel,versions,openVersion} from './trip-files.js'
 import {config} from './cloud-config.js'
 
 const prefix='taiwan-loop.project.1.'
@@ -52,8 +52,8 @@ export function localProjects(read,write){
 }
 
 function card({id,name,trip:t,role}){
-  const start=get(t.from).city,end=get(t.days.at(-1).to).city
-  const route=start===end?start+'出發環島':start+' → '+end
+  const start=get(t.from)?.city,end=get(t.days.at(-1).to)?.city
+  const route=t.manual?manualLabel(t):start===end?start+'出發環島':start+' → '+end
   const kind=role?'cloud':'local'
   const edit=!role&&id?`<button class="project-edit" data-project="rename" data-id="${id}" aria-label="重新命名「${esc(name)}」">${icon('pencil-line',17)}</button>`:''
   return `<article class="project-card">
@@ -83,7 +83,7 @@ export function mountProjects({cloud,store,popup,modal,notify,enter,settings}){
     const blank=`<div class="project-empty">
       <img src="assets/sailboat.svg" alt="">
       <div><h3>還沒有旅行專案</h3><p>先取個名字、選擇同行人數，再決定日期與路線。</p></div>
-      <button data-project="quick">先試排路線 ${icon('arrow-right',17)}</button>
+      <button data-project="quick">試看環島範例 ${icon('arrow-right',17)}</button>
     </div>`
     $('project-cards').innerHTML=items.length?items.map(card).join(''):pending?'':blank
     let saved=[]
@@ -138,7 +138,7 @@ export function mountProjects({cloud,store,popup,modal,notify,enter,settings}){
       <fieldset><legend>規劃方式</legend><div class="project-choices">${options.map(([id,symbol,label])=>
         `<label><input type="radio" name="kind" value="${id}" ${id===choice?'checked':''}>${icon(symbol,22)}${label}</label>`).join('')}</div></fieldset>
       <p id="project-explain"></p>${partyFields(draft?.trip??{})}
-      <p class="project-tip">同行人數包含自己，與共編帳號數分開計算。下一步可調整預設的 5 天路線。</p>
+      <p class="project-tip">同行人數包含自己，與共編帳號數分開計算。專案從空白行程開始，地點由你加入。</p>
       <p id="project-error" role="alert"></p>
       <button type="submit" class="primary wide-action"></button></form>`,'project-modal')
     const form=$('project-form'),readParty=bindParty(form)
@@ -164,7 +164,7 @@ export function mountProjects({cloud,store,popup,modal,notify,enter,settings}){
       if(!name){formError('請填寫專案名稱。');$('project-name').focus();return}
       const group=readParty()
       if(!group)return
-      const trip=plan({...defaults})
+      const trip=blankTrip()
       setParty(trip,group.people,group.room)
       if(kind==='local'){saveNew(name,trip,true);return}
       draft={name,kind,trip}

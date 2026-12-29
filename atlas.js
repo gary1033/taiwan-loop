@@ -76,8 +76,9 @@ export class Atlas {
       return
     }
     const shown=full?this.days:[this.days[this.selected]]
-    const loop=full && this.days[0].from===this.days.at(-1).to
+    const loop=shown.every(d=>!d.stops.length)||full&&this.days[0].from&&this.days[0].from===this.days.at(-1).to
     const extent=L.latLngBounds(loop?mainland:[])
+    for(const day of shown)for(const id of day.stops)extent.extend(ll(id))
     for(const day of shown)day.legs.forEach(l=>l.line.forEach(c=>extent.extend(pos(c))))
     const pad=loop?(compact?44:70):(compact?62:115)
     const top=loop?(compact?25:32):(compact?47:80)
@@ -196,11 +197,11 @@ export class Atlas {
       }
       return
     }else if(full){
-      const start=this.days[0].from
+      const start=this.days.find(d=>d.from)?.from
       const overnight=[start,...this.days.map(d=>d.to)]
       // Keep captions from covering another day's destination on small screens.
       const offset=min?-16:-22
-      const arrivals=overnight.flatMap((id,i)=>overnight.indexOf(id)===i?[place(id,i,offset,overnight.length<=16?2:0)]:[])
+      const arrivals=overnight.flatMap((id,i)=>id&&overnight.indexOf(id)===i?[place(id,i,offset,overnight.length<=16?2:0)]:[])
       arrivals.forEach(({id,n:i,coord:pt,crowded})=>{
         const p=get(id)
         const x=this.map.latLngToContainerPoint(pt).x, width=this.map.getSize().x
@@ -218,10 +219,10 @@ export class Atlas {
           (side?1:-1)*(labelWidth/2+(min?17:23)),offset))
         const caption=labelRight===undefined?'':`<span class="station ${labelRight?'right':'left'}">${escape(name)}</span>`
         press(pt,`<span class="pin${i>=100?' three-digits':''}" style="--accent:${col}"><b>${i===0?flag:i}</b></span>${caption}`,i?'第 '+i+' 天 抵達'+p.name:'出發地 '+p.name,
-          ()=>this.select(i===0?0:i-1),1600)
+          ()=>this.select(i===0?this.days.find(d=>d.from)?.i??0:i-1),1600)
       })
       for(const d of this.days){
-        for(const id of d.stops.slice(1,-1)){
+        for(const id of d.stops.slice(d.manual&&d.from!==start?0:1,-1)){
           const p=get(id),pt=ll(id)
           if(!reserve(pt,12,12)) continue
           const show=zoom>9&&reserve(pt,100,22,70,0)
@@ -247,7 +248,7 @@ export class Atlas {
     } else {
       const d=this.days[this.selected]
       const ids=d.stops
-      const order=[0,...(d.from===d.to?[]:[ids.length-1]),...ids.slice(1,-1).map((_,j)=>j+1)]
+      const order=ids.length?[0,...(d.from===d.to?[]:[ids.length-1]),...ids.slice(1,-1).map((_,j)=>j+1)]:[]
       for(const {id,n,coord:pt} of order.map(n=>place(ids[n],n))){
         const p=get(id)
         const name=p.name.length>12?p.name.slice(0,11)+'…':p.name

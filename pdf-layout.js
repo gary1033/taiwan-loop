@@ -9,7 +9,7 @@ const tagColors={place:['#205884','#e8f1f8'],food:['#994207','#fef0df'],bed:['#6
 const color=hex=>rgb(...hex.slice(1).match(/../g).map(c=>parseInt(c,16)/255))
 const number=n=>String(n).padStart(2,'0')
 const clean=value=>String(value).replace(/[\u0000-\u001f\u007f]/g,' ').replaceAll('ˍ','_').replaceAll('≒','約').replaceAll('✨','★').replaceAll('金','金').replaceAll('\u3000',' ')
-const route=d=>d.from+' → '+d.to
+const route=d=>!d.from?'尚未安排':d.from===d.to?d.from:d.from+' → '+d.to
 
 // Register a normal file attachment. Keep its payload uncompressed so the
 // site can restore its own files without parsing arbitrary PDF instructions.
@@ -98,7 +98,7 @@ function drawCover(page,model,map,t,bold){
   text(model.duration,53,184,Math.min(19,110/t.width(model.duration,1)),green)
   text('約 '+model.distance+' km',174,188,14,ink)
   line(53,218,273,218,'#bdd9d5',.9)
-  const origin=model.from===model.to?model.from+'出發':route(model)
+  const origin=model.from&&model.from===model.to?model.from+'出發':route(model)
   const path=origin+'   /   '+model.direction+'   /   '+model.mode+'   /   '+model.people+' 人'
   text(path,53,231,Math.min(13,252/t.width(path,1)))
   text(model.stops+' 個地點   ·   美食 '+model.foods+' 處   ·   住宿 '+model.stays+' 晚',53,256,12,muted)
@@ -159,6 +159,7 @@ function drawShortSummary(page,days,top,t){
     const d=days[0],n=d.stops.length
     text('沿途站點',L,top,16)
     right(n>6?'前 6 站   /   全部 '+n+' 站詳見次頁':'全程 '+d.total,R,top+3,11,muted)
+    if(!n){text('尚未安排',L,top+34,12,muted);return}
     const height=Math.min(52,(728-top-28)/Math.min(n,6))
     for(const [i,r] of d.stops.slice(0,6).entries()){
       const y=top+28+i*height,mid=y+height/2
@@ -206,6 +207,7 @@ function partition(days,t){
       total+=r.height
     }
     const parts=[]
+    if(!rows.length)parts.push({rows:[],firstY,note,extra:0})
     while(rows.length){
       const batch=[],mean=rows.reduce((n,r)=>n+r.height,0)/count
       let used=0
