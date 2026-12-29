@@ -1,0 +1,142 @@
+[
+  {
+    "name": "台北車站",
+    "lon": 121.516129,
+    "lat": 25.047361,
+    "source": "https://media.taiwan.net.tw/zh-tw/portal/travel/details/attraction_379000000a_001726",
+    "note": "以車站西側為集合點。站內出口多，先和同行的人約好見面位置。"
+  },
+  {
+    "name": "蘭陽博物館",
+    "lon": 121.835153,
+    "lat": 24.870673,
+    "source": "https://media.taiwan.net.tw/zh-tw/portal/travel/details/attraction_376420000a_000321",
+    "note": "沿烏石港旁的水岸走一圈，欣賞斜面建築與倒影。入館前先查休館日。"
+  },
+  {
+    "name": "南方澳漁港",
+    "lon": 121.864805,
+    "lat": 24.584061,
+    "source": "https://media.taiwan.net.tw/zh-tw/portal/travel/details/attraction_a15011300h_010095",
+    "note": "沿南方澳港邊看漁船，在魚市嚐鮮。經過蘇花路段請預留通行時間。"
+  },
+  {
+    "name": "七星潭",
+    "lon": 121.626388,
+    "lat": 24.031453,
+    "source": "https://media.taiwan.net.tw/zh-tw/portal/travel/details/attraction_376550000a_001190",
+    "note": "沿海岸步道看山海交界，請勿下水或撿拾礫石。"
+  },
+  {
+    "name": "東大門夜市",
+    "lon": 121.611345,
+    "lat": 23.974026,
+    "source": "https://media.taiwan.net.tw/zh-tw/portal/travel/details/attraction_376550000a_001448",
+    "note": "步行逛夜市，分食炭烤串燒與小米甜點。建議傍晚後造訪。"
+  },
+  {
+    "name": "芭崎休息區",
+    "lon": 121.558193,
+    "lat": 23.731869,
+    "source": "https://media.taiwan.net.tw/zh-tw/portal/travel/details/attraction_a15010100h_000161",
+    "note": "從台 11 線旁的觀景台向南望，看磯崎海灣和海岸山脈。"
+  },
+  {
+    "name": "石梯坪",
+    "lon": 121.511472,
+    "lat": 23.483662,
+    "source": "https://www.eastcoast-nsa.gov.tw/zh-tw/attractions/detail/12/",
+    "note": "沿開放步道看海蝕平台與壺穴。園區部分設施整修，請依現場告示繞行。"
+  },
+  {
+    "name": "三仙台",
+    "lon": 121.406477,
+    "lat": 23.122134,
+    "source": "https://www.eastcoast-nsa.gov.tw/zh-tw/attractions/detail/211/",
+    "note": "從遊客中心走到岸邊遠眺八拱橋。橋梁整修期間不過橋、不登島。"
+  },
+  {
+    "name": "台東舊站特區",
+    "lon": 121.146146,
+    "lat": 22.754214,
+    "source": "https://media.taiwan.net.tw/zh-tw/portal/travel/details/attraction_376540000a_001285",
+    "note": "沿鐵花路散步，找舊月台和波浪屋。市集時間依當日公告。"
+  },
+  {
+    "name": "多良車站",
+    "lon": 120.959231,
+    "lat": 22.507377,
+    "source": "https://tour.taitung.gov.tw/zh-tw/attraction/details/429",
+    "note": "車位有限，停妥再步行上觀景台。多良沒有客運列車停靠。"
+  },
+  {
+    "name": "大武之心南迴驛",
+    "lon": 120.894161,
+    "lat": 22.337175,
+    "source": "https://media.taiwan.net.tw/zh-tw/portal/travel/details/attraction_376540000a_001375",
+    "note": "到南迴公路旁的驛站休息、補水，在觀景平台望向太平洋。"
+  },
+  {
+    "name": "東港華僑市場",
+    "lon": 120.443257,
+    "lat": 22.467917,
+    "source": "https://media.taiwan.net.tw/zh-tw/portal/travel/details/attraction_a15010400h_000492",
+    "note": "從漁港步行到市場，挑選現做海鮮。出發前先確認營業時間。"
+  },
+  {
+    "name": "駁二藝術特區",
+    "lon": 120.285263,
+    "lat": 22.619705,
+    "source": "https://pier2.org/transport/",
+    "note": "從大義倉庫群走到大港橋，傍晚看高雄港點燈。"
+  },
+  {
+    "name": "安平古堡",
+    "lon": 120.160499,
+    "lat": 23.000137,
+    "source": "https://media.taiwan.net.tw/zh-tw/portal/travel/details/attraction_395000000a_000671",
+    "note": "從安平路步行到古堡看老城牆，再到附近老街吃小吃。"
+  },
+  {
+    "name": "檜意森活村",
+    "lon": 120.452044,
+    "lat": 23.486832,
+    "source": "https://media.taiwan.net.tw/zh-tw/portal/travel/details/attraction_376600000a_000015",
+    "note": "沿日式木造宿舍群散步，挑一間小店喝茶。"
+  },
+  {
+    "name": "鹿港老街",
+    "lon": 120.434547,
+    "lat": 24.056373,
+    "source": "https://media.taiwan.net.tw/zh-tw/portal/travel/details/attraction_376470000a_000139",
+    "note": "從外圍步行進巷弄看紅磚老宅，再去天后宮前吃點心。"
+  },
+  {
+    "name": "草悟道",
+    "lon": 120.665287,
+    "lat": 24.149591,
+    "source": "https://media.taiwan.net.tw/zh-tw/portal/travel/details/attraction_387000000a_000786",
+    "note": "沿林蔭綠帶散步，找找街頭裝置藝術，順遊勤美商圈。"
+  },
+  {
+    "name": "高美濕地",
+    "lon": 120.546313,
+    "lat": 24.30242,
+    "source": "https://media.taiwan.net.tw/zh-tw/portal/travel/details/attraction_387000000a_001416",
+    "note": "從公 68 停車場一帶步行往海堤看風機。木棧道視潮汐開放，出發前先查當日時段。"
+  },
+  {
+    "name": "南寮漁港",
+    "lon": 120.927325,
+    "lat": 24.848941,
+    "source": "https://media.taiwan.net.tw/zh-tw/portal/travel/details/attraction_376580000a_000053",
+    "note": "沿新竹漁港步道看漁船，在海堤旁吹風，看看港邊的彩色建築。"
+  },
+  {
+    "name": "大溪老街",
+    "lon": 121.290492,
+    "lat": 24.884562,
+    "source": "https://media.taiwan.net.tw/zh-tw/portal/travel/details/attraction_376430000a_000414",
+    "note": "沿和平路欣賞老街牌樓，到街角買豆干和花生糖。"
+  }
+]

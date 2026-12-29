@@ -1,0 +1,107 @@
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+import sys
+url=sys.argv[1] if len(sys.argv)>1 else 'http://127.0.0.1:8080/'
+Path('.work').mkdir(exist_ok=True)
+with sync_playwright() as x:
+    b=x.chromium.launch()
+    for w,h in [(1440,900),(390,844)]:
+        p=b.new_page(viewport={'width':w,'height':h},has_touch=w<700,is_mobile=w<700)
+        p.set_default_timeout(6500)
+        errors=[]
+        p.on("pageerror",lambda e:errors.append(str(e)))
+        p.on('response',lambda r:errors.append(str(r.url)) if r.status>399 else None)
+        def screen(name):
+            p.wait_for_timeout(200)
+            p.screenshot(path=f'.work/{name}{w}.png')
+        def act(name):
+            p.locator(f'[data-action="{name}"]:visible').first.click()
+        def day(n):
+            p.locator(f'#days [data-day="{n-1}"]').click()
+        def check_plan():
+            return p.evaluate("JSON.parse(localStorage.getItem('taiwan-loop.plan.1'))")
+        try:
+            p.goto(url,wait_until='networkidle',timeout=25000)
+            assert p.locator('.day-row').count()==5
+            assert len(p.locator('.day-badge').all())==5
+            screen('start')
+            p.locator('.day-row').nth(0).click()
+            screen('day1')
+            assert 'travelmode=driving' in p.locator('.nav-link').first.get_attribute('href')
+            p.locator('.spot').nth(2).click()
+            act('close')
+            day(0)
+            act('settings-start')
+            screen('settings')
+            p.select_option('[name=start]',label='高雄')
+            p.locator('[name=dir][value="-1"]').check()
+            p.locator('[name=mode][value="moto"]').check()
+            p.locator('[name=date]').fill('2027-01-12')
+            p.locator('form [type=submit]').click()
+            assert check_plan()['mode']=='moto' and check_plan()['dir']==-1
+            screen('change')
+            day(2)
+            assert 'two-wheeler' in p.locator('.nav-link').first.get_attribute('href')
+            act('day-mode')
+            p.locator('[name=mode][value="rail"]').check()
+            p.locator('form [type=submit]').click()
+            assert 'transit' in p.locator('.nav-link').first.get_attribute('href')
+            act('edit')
+            act('add')
+            p.locator('[type=search]').fill('日月潭')
+            p.locator('#results button').first.click()
+            assert '日月潭' in p.locator('.timeline').inner_text()
+            screen('edit')
+            p.locator('.row-tools [data-action=up]').last.click()
+            act('move')
+            p.locator('#move-list button:not([disabled])').first.click()
+            before_remove=check_plan()
+            act('remove')
+            act('undo')
+            assert before_remove==check_plan()
+            act('overnight')
+            p.locator('[type=search]').fill('池上車站')
+            p.locator('#results button').first.click()
+            day(3)
+            assert '池上車站' in p.locator('.spot').first.inner_text()
+            act('home')
+            act('checklist')
+            p.locator('#todos input').nth(1).check()
+            act('close')
+            act('share')
+            shared=p.locator('#share-url').input_value()
+            p.locator('#copy').click()
+            act('close')
+            p.reload(wait_until='networkidle',timeout=18000)
+            assert p.locator('.choices button').last.inner_text().strip()=='混搭'
+            act('checklist')
+            assert p.locator('#todos input').nth(1).is_checked()
+            act('close')
+            ctx=b.new_context(viewport={'width':w,'height':h})
+            q=ctx.new_page()
+            q.goto(shared,wait_until='networkidle',timeout=18000)
+            q.locator('#days [data-day="2"]').click(timeout=3000)
+            assert '池上車站' in q.locator('.spot').first.inner_text()
+            assert not q.evaluate("localStorage.getItem('tw-packing')")
+            ctx.close()
+            act('expand')
+            act('plus')
+            act('minus')
+            act('fit')
+            act('expand')
+            act('settings')
+            p.select_option('[name=start]',label='台北')
+            p.select_option('[name=end]',label='基隆')
+            p.locator('[name=dir][value="1"]').check()
+            p.locator('[name=mode][value="bike"]').check()
+            p.locator('form [type=submit]').click()
+            screen('short')
+            assert check_plan()['end']==1
+            assert not errors, errors
+            print(w, 'passed all',len(shared),'chars')
+        except:
+            screen('error')
+            print(w,errors)
+            raise
+        finally:p.close()
+    b.close()

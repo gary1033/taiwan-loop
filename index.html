@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e8276">
+  <meta name="description" content="自己排五天四夜的台灣環島旅行。選起點、方向與交通方式，在地圖打開每天的路線、加景點、調整住宿點，分享給旅伴。">
+  <meta property="og:title" content="環島日和｜台灣五日行程規劃">
+  <meta property="og:image" content="https://gary1033.github.io/taiwan-loop/assets/hero.png">
+  <link rel="icon" href="assets/logo.svg">
+  <link rel="preload" as="image" href="assets/terrain.webp">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+  <title>環島日和｜台灣五日行程規劃</title>
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <button class="brand" data-action="home" aria-label="環島日和，回到全程">
+      <img src="assets/logo.svg" width="44" height="44" alt="">
+      <span>環島日和<small>TAIWAN LOOP</small></span>
+    </button>
+    <nav aria-label="行程工具">
+      <button class="text-button" data-action="checklist"><i data-icon="clipboard-check"></i>行前清單</button>
+      <button class="primary" data-action="share"><i data-icon="share-2"></i>分享<span class="wide">行程</span></button>
+    </nav>
+  </header>
+  <main>
+    <section class="atlas" aria-label="台灣環島地圖">
+      <div id="map" aria-label="互動地圖，可拖曳及縮放"></div>
+      <div class="compass" aria-hidden="true">
+        <b>N</b>
+        <svg width="42" height="42" viewBox="0 0 44 44"><circle cx="22" cy="22" r="15" fill="#ffffff6b" stroke="#628fa2" stroke-width="1"/><path d="M22 0 15 24 22 21 29 24Z" fill="#234d62"/><path d="M22 44 15 24 22 21 29 24Z" fill="white" stroke="#628fa2" stroke-linejoin="round"/><path d="M22 0V21L29 24Z" fill="#45798c"/><path d="M22 44V21L29 24Z" fill="#acc9d3"/></svg>
+      </div>
+      <div class="map-controls">
+        <button data-action="expand" title="全螢幕地圖" aria-label="全螢幕地圖"><i data-icon="maximize-2"></i></button>
+        <div>
+          <button data-action="plus" aria-label="放大地圖" title="放大"><i data-icon="plus"></i></button>
+          <button data-action="minus" aria-label="縮小地圖" title="縮小"><i data-icon="minus"></i></button>
+        </div>
+        <button data-action="fit" aria-label="回到路線範圍" title="回到路線範圍"><i data-icon="scan"></i></button>
+      </div>
+      <div class="day-switch" id="days" aria-label="地圖顯示範圍"></div>
+      <div class="attribution"><span>路線示意 · </span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · OSRM · <button data-action="sources">圖資來源</button></div>
+    </section>
+    <aside id="panel" aria-label="五天行程">
+      <div class="loading">正在展開地圖…</div>
+    </aside>
+  </main>
+  <dialog id="modal" aria-labelledby="modal-title"></dialog>
+  <div id="toast" role="status"></div>
+  <noscript>請開啟 JavaScript 使用地圖及行程規劃。</noscript>
+</body>
+</html>
