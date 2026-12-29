@@ -1,5 +1,5 @@
-// Five days are represented by their intermediate visits and one destination.
-// Each following day begins at the preceding destination, even after an edit.
+// Each day has intermediate visits, a destination and an optional bed for the night.
+// Keep the last sight even when the user chooses a hostel and starts there tomorrow.
 export const modes = {
   car:   { label:'汽車', icon:'car-front', speed:50, nav:'driving', hint:'範例依公路路線概估。加選與調序的路段為示意，請用導航確認。' },
   moto:  { label:'機車', icon:'moto', speed:33, nav:'two-wheeler', hint:'機車線為沿途站點示意。出發前確認車種限制，特別留意蘇花與南迴路段。' },
@@ -22,30 +22,64 @@ const outings = new Map()
 const mod = (x,n) => ((x%n)+n)%n
 export const get = id => points.get(id)
 const add = (id, data) => {points.set(id,{id,...data});return id}
-export function setup(spots, roads, rail, catalog) {
+// OSM (ODbL, Geofabrik 2026-12-28) locations checked against the official
+// addresses. The source coordinates for these three points were in other towns.
+const correctedLocations={
+  '376490000a_000158':[120.46253,23.80194], // 西螺延平老街文化館, 377700460
+  '376490000a_000241':[120.377439,23.748414], // 港尾順天宮, 1310853811
+  '376530000a_000033':[120.637898,22.838499] // 青葉部落, 4252468454
+}
+// Preserve existing links to ambiguous, moving or offshore locations but
+// don't offer them as new stops without a reliable fixed access point.
+const uncertain=new Set(['395000000a_000920','376490000a_000252','376490000a_000048','a15010600h_000138'])
+// A county may span several hours of travel. Use its town in route headings
+// so a night in Chishang isn't shown as an arrival in Taitung City.
+function locationName(area){
+  const town=area.slice(3,-1)
+  if(town.length>=2&&town.length<=3&&(area[2]==='縣'||area.startsWith('新北市')))return town
+  return area.slice(0,2)
+}
+export function setup(spots, roads, rail, catalog, hostels={items:[]},extra=[]) {
   points.clear()
   outings.clear()
   carLegs = roads
   trainLine = rail.map(({lon,lat})=>[lon,lat])
   roadTour.length = 0
-  spots.forEach((p,i) => roadTour.push(add('p'+i,{...p,city:roadRegions[i]})))
-  rail.forEach(({name,lat,lon},i)=>{
+  const guideKeys={6:'a15010100h_000012',7:'a15010100h_000041',9:'376540000a_000429'}
+  spots.forEach((p,i) => {
+    const guide=guideKeys[i]??p.source.split('attraction_')[1]
+    roadTour.push(add('p'+i,{...p,city:roadRegions[i],guide}))
+  })
+  rail.forEach(({name,lat,lon,area},i)=>{
     if(name==='枋野') return
-    add('r'+name,{name:name+'車站',city:name,lon,lat,station:i,area:'台鐵'})
+    add('r'+name,{name:name+'車站',city:name,lon,lat,station:i,area})
   })
   railStops = railTour.map(name=>'r'+name)
   tracks = [...points.values()].filter(p=>p.station!=null).map(p=>trainLine[p.station])
   cityNames.forEach((name,i)=>{
     const station=get('r'+railCity[i])
-    if(name==='基隆') add('c1',{name:'基隆車站',city:name,lat:25.1346,lon:121.7392})
-    else if(name==='南投') add('c16',{name:'南投縣政府',city:name,lat:23.9023,lon:120.6905})
+    if(name==='基隆') add('c1',{name:'基隆車站',city:name,area:'基隆市中山區',lat:25.1346,lon:121.7392})
+    else if(name==='南投') add('c16',{name:'南投縣政府',city:name,area:'南投縣南投市',lat:23.9023,lon:120.6905})
     else add('c'+i,{...station,id:'c'+i,city:name})
   })
-  for (const [id,name,area,lon,lat] of catalog) {
-    // Distinguish overnight towns on the long Hualien and Taitung coast.
-    const city=/^(花蓮縣豐濱鄉|台東縣成功鎮)$/.test(area)?area.slice(3,-1):area.slice(0,2)
-    add('a'+id,{name,area,city,lon,lat})
+  for (const [id,name,area,lon,lat,classes] of catalog) {
+    const city=locationName(area)
+    const title=name==='水社碼頭'&&area==='南投縣魚池鄉'?'日月潭水社碼頭':name.replaceAll('_','・')
+    const [x,y]=correctedLocations[id]??[lon,lat]
+    const review=uncertain.has(id)?{unlisted:true,note:'此處的抵達位置尚待確認，請另查交通方式及實際入口。'}:{}
+    add('a'+id,{name:title,alias:name,area,city,lon:x,lat:y,classes,guide:id,...review})
   }
+  for(const id of roadTour){
+    const p=get(id), source=get('a'+p.guide)
+    p.area=source?.area??(id==='p12'?'高雄市鹽埕區':p.city)
+    p.classes=source?.classes??[5,25]
+    p.alias=source?.name
+  }
+  for(const h of hostels.items){
+    const city=locationName(h.county+h.town)
+    add(h.id,{...h,city,area:h.county+h.town,hostel:true})
+  }
+  for(const p of extra)add(p.id,{...p,city:locationName(p.area)})
 }
 const cityPoint = (i,rail) => {
   if(rail) return [1,16].includes(i)?'c'+i:'r'+railCity[i]
@@ -95,7 +129,7 @@ function localOuting(base,used){
   if(!outings.has(base)){
     const places=[]
     for(const [id,p] of points) {
-      if(!id.startsWith('a') || /服務中心|車站|停車場|休息區/.test(p.name))continue
+      if(!id.startsWith('a') || p.unlisted || /服務中心|車站|停車場|休息區/.test(p.name))continue
       const km=distance(id,base)
       if(km>.2 && km<=7){
         const preferred=/博物館|公園|老街|美術館|文創|夜市|藝文|文化館|歷史|紀念堂|步道|書院/.test(p.name)
@@ -230,28 +264,97 @@ function regionalPhoto(stops){
   if(y<23.17)return dayPhotos[2]
   return dayPhotos[y<24.42?3:4]
 }
+// A hostel close to yesterday's last sight should not turn an entire measured
+// morning drive into a straight-line estimate. Project onto the original road
+// polyline and keep its remaining length. Only the short link is schematic.
+function morningDrive(from,base,next){
+  if(base[0]!=='p'||next[0]!=='p'||distance(from,base)>12)return null
+  const road=carLegs[base.slice(1)+'-'+next.slice(1)]
+  if(!road)return null
+  const [km,min,route]=road
+  const start=coord(from)
+  let best=Infinity,tail
+  for(let i=1;i<route.length;i++){
+    const [x,y]=route[i-1]
+    const dx=route[i][0]-x,dy=route[i][1]-y
+    if(!dx&&!dy)continue
+    const t=Math.max(0,Math.min(1,
+      ((start[0]-x)*dx*102**2+(start[1]-y)*dy*111.2**2)/((dx*102)**2+(dy*111.2)**2)))
+    const join=[x+t*dx,y+t*dy]
+    const near=kmBetween(start,join)
+    if(near<best){best=near;tail=[join,...route.slice(i)]}
+  }
+  if(!tail||best>8)return null
+  const fraction=length(tail)/length(route)
+  const local=best*1.24
+  return {km:km*fraction+local,min:min*fraction+local*60/modes.car.speed,
+    line:[start,...tail],estimate:true,measuredTail:tail}
+}
 export function describe(trip){
-  return trip.days.map(({via,to,mode},i)=>{
-    const from=i?trip.days[i-1].to:trip.from
-    const stops=[from,...via,to]
-    const legs=stops.slice(1).map((b,j)=>leg(stops[j],b,mode))
+  return trip.days.map(({via,to:base,mode,stay},i)=>{
+    const previous=trip.days[i-1]
+    const from=i?(previous.stay??previous.to):trip.from
+    const to=stay??base
+    const stops=[from,...via,base,...(stay?[stay]:[])]
+    const legs=stops.slice(1).map((b,j)=>{
+      if(j===0&&previous?.stay&&mode==='car'){
+        const morning=morningDrive(from,previous.to,b)
+        if(morning)return morning
+      }
+      return leg(stops[j],b,mode)
+    })
     const km=Math.round(legs.reduce((s,x)=>s+x.km,0))
     const minutes=legs.reduce((s,x)=>s+x.min,0)
     const min=minutes ? Math.max(5,Math.round(minutes/5)*5) : 0
     const date=trip.date?new Date(trip.date+'T12:00:00'):null
     if(date)date.setDate(date.getDate()+i)
-    return {from,to,mode,stops,legs,km,min,date,photo:regionalPhoto(stops),color:colors[i],i}
+    return {from,to,base,stay,mode,stops,legs,km,min,date,photo:regionalPhoto(stops),color:colors[i],i}
   })
 }
 export function valid(t){
   const hasCity = i=>Number.isInteger(i)&&i>=0&&i<cityNames.length
+  const place = id=>points.has(id)&&!get(id).hostel
   return t!=null && hasCity(t.start) && (t.end===-1||hasCity(t.end)) && [1,-1].includes(t.dir) &&
     typeof t.date==='string' && (t.date===''||(/^\d{4}-\d{2}-\d{2}$/.test(t.date)&&Number.isFinite(Date.parse(t.date)) &&
       new Date(t.date).toISOString().slice(0,10)===t.date)) &&
     typeof t.mode==='string' && Object.hasOwn(modes,t.mode) && t.from===cityPoint(t.start,t.mode==='rail') &&
-    Array.isArray(t.days) && t.days.length===5 && t.days.every(d=>d && typeof d.mode==='string' && Object.hasOwn(modes,d.mode) &&
-      get(d.to) && Array.isArray(d.via)&& d.via.length<=12 && d.via.every(id=>get(id))) &&
+    Array.isArray(t.days) && t.days.length===5 && t.days.every((d,i)=>d && typeof d.mode==='string' && Object.hasOwn(modes,d.mode) &&
+      (d.stay===undefined||(i<4&&get(d.stay)?.hostel)) &&
+      place(d.to) && Array.isArray(d.via)&& d.via.length<=12 && d.via.every(place)) &&
     t.days.at(-1).to===cityPoint(t.end<0?t.start:t.end,t.mode==='rail')
+}
+// Append an optional hostel to the original destination field. Unchanged trips
+// keep the old format, including IDs containing Chinese characters.
+export function encode(t){
+  const visit=d=>[d.mode,d.stay?d.to+'~'+d.stay:d.to,...d.via].join(',')
+  const record=[t.start,t.end,t.dir,t.mode,t.date,t.from,...t.days.map(visit)].join('|')
+  return btoa(String.fromCharCode(...new TextEncoder().encode(record))).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')
+}
+export function restore(t){
+  let missing=0
+  if(Array.isArray(t?.days))for(const d of t.days){
+    if(typeof d?.stay==='string'&&/^h\d{6}$/.test(d.stay)&&!points.has(d.stay)){
+      delete d.stay
+      missing++
+    }
+  }
+  return valid(t)?{trip:t,missing}:null
+}
+export function decode(code){
+  if(typeof code!=='string'||code.length>6000)return null
+  try{
+    const bin=atob(code.replaceAll('-','+').replaceAll('_','/'))
+    const record=new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(bin,c=>c.charCodeAt(0)))
+    const [a,b,c,mode,date,from,...visits]=record.split('|')
+    if(!a||!b||!c)return null
+    const days=visits.map(v=>{
+      const [mode,destination,...via]=v.split(',')
+      const [to]=destination.split('~',1)
+      if(destination.includes('~'))return {mode,to,stay:destination.slice(to.length+1),via}
+      return {mode,to,via}
+    })
+    return restore({start:+a,end:+b,dir:+c,mode,date,from,days})
+  }catch{return null}
 }
 export function navigation(ids,mode){
   const url=new URL('https://www.google.com/maps/dir/')

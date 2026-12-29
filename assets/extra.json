@@ -1,0 +1,16 @@
+[
+  {"id":"s367812148","name":"基隆廟口夜市","area":"基隆市仁愛區","lon":121.74391,"lat":25.129061,"classes":[6],"source":"https://travel.klcg.gov.tw/TourContent.aspx?n=8059&s=558","note":"從奠濟宮周邊的攤位開始，留點胃口給鼎邊銼和泡泡冰。","alias":"廟口小吃 奠濟宮"},
+  {"id":"s158800040","name":"花園夜市","area":"台南市北區","lon":120.199572,"lat":23.010394,"classes":[6],"source":"https://www.twtainan.net/zh-tw/attractions/detail/5572/","note":"先核對旅行當天是否營業，再把小吃攤和遊戲攤安排在晚餐時段。","alias":"台南花園夜市"},
+  {"id":"s93584687","name":"六合夜市","area":"高雄市新興區","lon":120.299811,"lat":22.632315,"classes":[6],"source":"https://khh.travel/zh-tw/attractions/detail/1159/","note":"可以搭捷運到美麗島站，再步行到六合二路找晚餐。","alias":"六合觀光夜市"},
+  {"id":"s23552289","name":"瑞豐夜市","area":"高雄市左營區","lon":120.299366,"lat":22.666245,"classes":[6],"source":"https://khh.travel/zh-tw/attractions/detail/1246/","note":"在巨蛋商圈逛完街後過來吃晚餐。出發前先看當週營業日。","alias":"高雄巨蛋"},
+  {"id":"s3168108564","name":"蓮池潭龍虎塔","area":"高雄市左營區","lon":120.292376,"lat":22.680507,"classes":[4,11],"source":"https://khh.travel/zh-tw/attractions/detail/11/","note":"從龍虎塔一帶走到潭邊，看塔身倒影，沿著水岸串起周邊的廟宇。","alias":"蓮池潭風景區"},
+  {"id":"s1175351798","name":"大港橋","area":"高雄市鹽埕區","lon":120.284061,"lat":22.618202,"classes":[5,13],"source":"https://khh.travel/zh-tw/attractions/detail/1147/","note":"從駁二大義一側步行過橋，往棧貳庫看港景。想看橋梁旋轉可先查開合時間。","alias":"高雄港 駁二"},
+  {"id":"s217847905","name":"國立海洋生物博物館","area":"屏東縣車城鄉","lon":120.699334,"lat":22.045753,"classes":[26],"source":"https://www.nmmba.gov.tw/NewsMC.aspx?n=8588FEC0FA3DBDD1","note":"在後灣看不同海域的生物。展館分布廣，建議出發前先選想看的展區。","alias":"海生館 屏東海生館 墾丁海生館"},
+  {"id":"s439271810","name":"恆春古城南門","area":"屏東縣恆春鎮","lon":120.744801,"lat":22.000865,"classes":[3],"source":"https://www.taiwan.net.tw/m1.aspx?id=2112&sNo=0001016","note":"以南門為起點，在恆春鎮上散步找古城牆和其他城門。","alias":"恆春老城 恆春南門 墾丁"},
+  {"id":"s301659871","name":"貓鼻頭公園","area":"屏東縣恆春鎮","lon":120.737347,"lat":21.922241,"classes":[7,11],"source":"https://www.taiwan.net.tw/m1.aspx?id=c100_318&sno=0001016","note":"到岬角看珊瑚礁海岸，找一找從側面看像貓的岩石。","alias":"墾丁"},
+  {"id":"s484651459","name":"南灣遊憩區","area":"屏東縣恆春鎮","lon":120.763018,"lat":21.959839,"classes":[7,24],"source":"https://www.taiwan.nps.gov.tw/home/zh-tw/topic/18585","note":"把這站留給海邊散步和看浪。水域活動有分區，請先查管理處公告。","alias":"墾丁 南灣沙灘"},
+  {"id":"s1741566804","name":"墾丁大街","area":"屏東縣恆春鎮","lon":120.798974,"lat":21.945086,"classes":[6],"source":"https://www.taiwan.net.tw/m1.aspx?sNo=0042291&uid=58","note":"傍晚回到墾丁路逛街吃小吃，適合接在半島東岸的景點之後。","alias":"墾丁夜市 墾丁路"},
+  {"id":"s1741564948","name":"船帆石觀景點","area":"屏東縣恆春鎮","lon":120.823523,"lat":21.93215,"classes":[7,11],"source":"https://www.taiwan.nps.gov.tw/home/zh-tw/attractions/20992.html","note":"地圖標在岸上的觀景點，從這裡往海面找帆形巨石。","alias":"墾丁 船帆石"},
+  {"id":"s310320724","name":"鵝鑾鼻燈塔","area":"屏東縣恆春鎮","lon":120.852659,"lat":21.902234,"classes":[3,7,13],"source":"https://www.taiwan.net.tw/m1.aspx?id=A12-00181&sNo=0001122","note":"安排園區步道和燈塔外觀，另留從停車區步行的時間。","alias":"墾丁 鵝鑾鼻公園"},
+  {"id":"s390104128","name":"龍磐公園","area":"屏東縣恆春鎮","lon":120.846974,"lat":21.927802,"classes":[7,11],"source":"https://www.taiwan.net.tw/m1.aspx?id=A12-00502&sNo=0001016","note":"從草原望向太平洋，和船帆石、鵝鑾鼻排在同一段東岸行程。","alias":"墾丁"}
+]

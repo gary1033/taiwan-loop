@@ -49,7 +49,11 @@ with sync_playwright() as x:
             act('edit')
             act('add')
             p.locator('[type=search]').fill('日月潭')
-            p.locator('#results button').first.click()
+            p.locator('#matches [data-action=include]:enabled').first.click()
+            if p.locator('[data-action=add-far]').count():
+                act('add-far')
+            act('return-day')
+            act('edit')
             assert '日月潭' in p.locator('.timeline').inner_text()
             screen('edit')
             p.locator('.row-tools [data-action=up]').last.click()

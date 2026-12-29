@@ -1,4 +1,5 @@
 import {get,colors} from './planner.js'
+import {Districts} from './districts.js'
 const ll = id => [get(id).lat,get(id).lon]
 const pos = ([x,y])=>[y,x]
 const escape = s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -13,18 +14,48 @@ const cities = [
 ]
 const icon = html => L.divIcon({html,className:'atlas-icon',iconSize:[0,0],iconAnchor:[0,0]})
 export class Atlas {
-  constructor(select,showPoint){
+  constructor(select,showPoint,notify,chooseCity){
     this.select=select
     this.showPoint=showPoint
+    this.chooseCity=chooseCity
     this.map=L.map('map',{zoomControl:false,attributionControl:false,zoomSnap:0,zoomDelta:.55,
-      maxZoom:13,minZoom:5.8,zoomAnimation:false,markerZoomAnimation:false,fadeAnimation:false,
+      maxZoom:14.8,minZoom:5.8,zoomAnimation:false,markerZoomAnimation:false,fadeAnimation:false,
       maxBounds:[[19,115],[28,127]],maxBoundsViscosity:.9,preferCanvas:true}).setView([23.6,121],7)
-    L.imageOverlay('assets/terrain.webp',bounds,{alt:'台灣地形'}).addTo(this.map)
+    this.terrain=L.imageOverlay('assets/terrain.webp',bounds,{alt:'台灣地形',pane:'tilePane'}).addTo(this.map)
+    // Optional, interactive use only. Do not preload or cache map tiles in the app.
+    this.streets=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
+      maxZoom:18,updateWhenIdle:true,keepBuffer:0
+    })
+    this.streets.on('tileerror',()=>{
+      if(!this.map.hasLayer(this.streets))return
+      this.toggleStreets()
+      notify('街道圖暫時無法載入，已切回地形圖。')
+    })
+    this.districts=new Districts(this.map,this.streets)
     this.ink=L.layerGroup().addTo(this.map)
     this.markers=L.layerGroup().addTo(this.map)
     this.background=L.layerGroup().addTo(this.map)
-    this.map.on('zoomend',()=>this.labels())
+    this.map.on('moveend',()=>this.labels())
     new ResizeObserver(()=>this.resize()).observe(document.getElementById('map'))
+  }
+  toggleStreets(){
+    const on=!this.map.hasLayer(this.streets)
+    const button=document.querySelector('[data-action="streets"]')
+    button.setAttribute('aria-pressed',on)
+    button.title=on?'切回地形圖':'切換至 OpenStreetMap 街道圖'
+    button.querySelector('span').textContent=on?'地形圖':'街道圖'
+    document.body.classList.toggle('street-mode',on)
+    if(on){
+      this.map.setMaxZoom(18)
+      this.terrain.remove()
+      this.streets.addTo(this.map)
+    }else{
+      this.streets.remove()
+      this.map.setMaxZoom(14.8)
+      this.terrain.addTo(this.map)
+    }
+    this.districts.refresh()
+    this.labels()
   }
   resize(){
     this.map.invalidateSize({pan:false})
@@ -35,6 +66,15 @@ export class Atlas {
     const compact = this.map.getSize().y<550
     const panel = document.getElementById('panel')
     const offset = matchMedia('(min-width: 851px)').matches&&!document.body.classList.contains('expanded')?panel.offsetWidth+24:0
+    if(this.preview?.ids.length){
+      const {ids,anchor}=this.preview
+      const extent=L.latLngBounds(ids.map(ll))
+      if(anchor)extent.extend(ll(anchor))
+      this.map.fitBounds(extent,{paddingTopLeft:[offset+(compact?44:125),compact?40:105],
+        paddingBottomRight:[compact?78:157,compact?87:137],maxZoom:this.map.hasLayer(this.streets)?16:14.8,animate:false})
+      this.labels()
+      return
+    }
     const shown=full?this.days:[this.days[this.selected]]
     const loop=full && this.days[0].from===this.days.at(-1).to
     const extent=L.latLngBounds(loop?mainland:[])
@@ -45,20 +85,25 @@ export class Atlas {
     this.map.fitBounds(extent,{paddingTopLeft:[offset+pad,top],paddingBottomRight:[pad,bottom],maxZoom:loop?9:11.6,animate:false})
     this.labels()
   }
-  show(days,selected,refit=true){
+  show(days,selected,refit=true,preview=null){
     this.days=days
     this.selected=selected
+    this.preview=preview
     this.ink.clearLayers()
     const lines=[]
-    days.forEach(d=>d.legs.forEach(l=>lines.push({...l,i:d.i})))
+    days.forEach(d=>d.legs.forEach(l=>{
+      if(l.measuredTail){
+        lines.push({line:l.line.slice(0,2),estimate:true,i:d.i},{line:l.measuredTail,i:d.i})
+      }else lines.push({...l,i:d.i})
+    }))
     const current=lines.filter(l=>selected===-1||l.i===selected)
     const draw=(l,opts)=>L.polyline(l.line.map(pos),{lineCap:'round',lineJoin:'round',smoothFactor:1.35,...opts}).addTo(this.ink)
     const width = (this.map.getSize().y<550?3.6:5.2)+(selected>=0?1:0)
     if(selected>=0) lines.filter(l=>l.i!==selected).forEach(l=>draw(l,{color:'#4a695f',weight:3,opacity:.28,interactive:false}))
-    current.forEach(l=>draw(l,{weight:width+3.3,color:'white',opacity:.94,interactive:false}))
+    current.forEach(l=>draw(l,{weight:width+3.3,color:'white',opacity:preview ? .5 : .94,interactive:false}))
     current.forEach(l=>{
-      draw(l,{color:colors[l.i],weight:width,interactive:false,dashArray:l.estimate?'9 6':null})
-      draw(l,{color:'transparent',weight:18}).on('click',()=>this.select(l.i))
+      draw(l,{color:colors[l.i],weight:width,opacity:preview ? .55 : 1,interactive:false,dashArray:l.estimate?'9 6':null})
+      if(!preview)draw(l,{color:'transparent',weight:18}).on('click',()=>this.select(l.i))
     })
     if(refit)this.fit()
     else this.labels()
@@ -84,7 +129,71 @@ export class Atlas {
       el.addEventListener('click',handler)
     }
     const endNames=new Set()
-    if(full){
+    if(!full){
+      const {x:w,y:h}=this.map.getSize()
+      const container=this.map.getContainer().getBoundingClientRect()
+      const obstacles=['.map-controls','.day-switch','.street-toggle','.compass','#panel']
+      const occupy=(left,top,width,height)=>{
+        const center=this.map.containerPointToLayerPoint([left+width/2,top+height/2])
+        boxes.push({x:center.x,y:center.y,w:width+6,h:height+6})
+      }
+      for(const selector of obstacles){
+        const r=document.querySelector(selector).getBoundingClientRect()
+        if(r.width&&r.height&&r.top<container.bottom)occupy(r.x-container.x,r.y-container.y,r.width,r.height)
+      }
+      occupy(-100,-100,100,h+200)
+      occupy(w,-100,100,h+200)
+      occupy(0,-100,w,100)
+      occupy(0,h-10,w,110)
+    }
+    // Resolve dense clusters before placing captions. A displaced pin always
+    // has a leader to the real position, and panning never pins data to a border.
+    const place=(id,n)=>{
+      const real=ll(id),origin=mapXY(real)
+      const screen=this.map.latLngToContainerPoint(real)
+      if(screen.x<0||screen.y<0||!this.map.getSize().contains(screen))return {id,n,coord:real}
+      const step=min?29:36
+      if(reserve(real,step,step))return {id,n,coord:real}
+      for(let r=1;r<=5;r++){
+        for(let j=0;j<8*r;j++){
+          const angle=2*Math.PI*((j+n+8*r)%(8*r))/(8*r)
+          const radius=r*step/Math.max(Math.abs(Math.sin(angle)),Math.abs(Math.cos(angle)))
+          const shift=L.point(Math.cos(angle)*radius,Math.sin(angle)*radius).round()
+          const coord=this.map.layerPointToLatLng(origin.add(shift))
+          if(!reserve(coord,step,step))continue
+          L.polyline([real,coord],{weight:1.5,opacity:.8,color:'#254f5c',interactive:false}).addTo(this.background)
+          tag(real,'<span class="source-dot"></span>',850)
+          return {id,n,coord}
+        }
+      }
+      reserve(real,step,step,0,0,true)
+      return {id,n,coord:real}
+    }
+    if(this.preview){
+      const {ids,anchor}=this.preview
+      const placed=[]
+      if(anchor&&!ids.includes(anchor))placed.push(place(anchor,-1))
+      ids.forEach((id,n)=>placed.push(place(id,n)))
+      for(const {id,n,coord} of placed){
+        const p=get(id), isBase=n<0
+        const key=isBase?'★':String.fromCharCode(65+n)
+        const name=p.name.length>10?p.name.slice(0,9)+'…':p.name
+        const w=name.length*(min?12:15)+20
+        const x=this.map.latLngToContainerPoint(coord).x
+        const side=(x>this.map.getSize().x-w-62?[-1,1]:[1,-1]).find(s=>reserve(coord,w+6,32,s*(w/2+23),0))
+        const caption=side?`<span class="spot-label ${side===1?'right':'left'}">${escape(name)}</span>`:''
+        const symbol=`<span data-pin="${escape(id)}" class="index-pin ${isBase?'anchor-pin':''}">${key}</span>`
+        if(isBase)tag(coord,symbol+caption,1900)
+        else press(coord,symbol+caption,key+' '+p.name,()=>this.showPoint(this.selected,id),1800-n)
+      }
+      if(!this.map.hasLayer(this.streets)&&zoom<11){
+        for(const [name,lat,lon,side] of cities){
+          const pt=[lat,lon]
+          if(reserve(pt,60,25,side*32,0))tag(pt,`<span class="city ${side===1?'right':'left'}">${name}</span>`,800)
+        }
+      }
+      return
+    }else if(full){
       const start=this.days[0].from
       const overnight=[start,...this.days.map(d=>d.to)]
       const seen=new Set()
@@ -136,26 +245,41 @@ export class Atlas {
       const d=this.days[this.selected]
       const ids=d.stops
       const order=[0,...(d.from===d.to?[]:[ids.length-1]),...ids.slice(1,-1).map((_,j)=>j+1)]
-      for(const n of order){
-        const id=ids[n],p=get(id),pt=ll(id)
+      for(const {id,n,coord:pt} of order.map(n=>place(ids[n],n))){
+        const p=get(id)
         const name=p.name.length>12?p.name.slice(0,11)+'…':p.name
         const w=name.length*(min?13:15)+17
         const x=this.map.latLngToContainerPoint(pt).x
         const orderOfSides=x>this.map.getSize().x-w-60?[-1,1]:[1,-1]
-        const side=orderOfSides.find(s=>reserve(pt,w+4,32,s*(w/2+18),-3))
+        const side=orderOfSides.find(s=>reserve(pt,w+4,32,s*(w/2+21),0))
         const show=side?'<span class="spot-label '+(side===1?'right':'left')+'">'+escape(name)+'</span>':''
         press(pt,`<span class="number-dot" style="--accent:${d.color}">${n+1}</span>${show}`,p.name,()=>this.showPoint(d.i,id),1500+(side?150:0))
       }
     }
-    if(full){
+    if(full&&!this.map.hasLayer(this.streets)){
+      // Leave a tap target around place names, including those next to a stop.
+      // The second offset lets us clear a nearby route dot on compact screens.
+      if(zoom<9.5){
+        reserve([24.25,119.53],min?67:113,min?24:41,0,0,true)
+        reserve([24.62,119.57],min?42:70,min?32:57,0,0,true)
+        reserve([23.3,122.28],min?60:94,min?24:41,0,0,true)
+      }
       for(const [name,lat,lon,side] of cities){
         const pt=[lat,lon]
         if(endNames.has(name) || (min&&!['宜蘭','台南','新竹','嘉義'].includes(name)))continue
-        if(!reserve(pt, min?43:56, min?20:27,side*(min?27:36),0)) continue
-        tag(pt,`<span class="city ${side===1?'right':'left'}">${name}</span>`,800)
+        const screen=this.map.latLngToContainerPoint(pt),size=this.map.getSize()
+        if(screen.y<15||screen.y>size.y-15)continue
+        const pad=(min?[14,21]:[18,25]).find(gap=>{
+          const shift=side*(gap+(min?13:16))
+          const x=screen.x+shift
+          return x>=22&&x<=size.x-22&&reserve(pt,min?38:46,min?26:31,shift,0)
+        })
+        if(!pad)continue
+        const edge=side===1?'left':'right'
+        press(pt,`<span class="city ${side===1?'right':'left'}" style="${edge}:${pad}px">${name}</span>`,'挑選'+name+'景點',()=>this.chooseCity(name,lat,lon),800)
       }
     }
-    if(zoom<9.5 && full){
+    if(zoom<9.5 && full&&!this.map.hasLayer(this.streets)){
       const sea=(pt,cn,en)=>tag(pt,`<span class="ocean">${cn}<small>${en}</small></span>`,-500)
       sea([24.25,119.53],'台灣海峽','TAIWAN STRAIT')
       sea([23.3,122.28],'太平洋','PACIFIC OCEAN')
