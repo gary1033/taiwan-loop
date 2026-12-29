@@ -200,6 +200,21 @@ def exercise(browser,w,h):
         assert '離原路線較遠' in d.inner_text()
         action('close')
         assert before==local()
+        action('return-day')
+        action('drop-stay','#panel')
+        action('overnight')
+        d.locator('[type=search]').fill('新營車站')
+        d.locator('#results button').first.click()
+        action('stays','.sections')
+        expect(p.locator('.further-stays')).to_contain_text('20 公里內')
+        expect(p.locator('.further-stays a')).to_contain_text('台南市')
+        expect(p.locator('.candidate')).to_have_count(3)
+        screen('further')
+        check_pins()
+        p.locator('.place-add:enabled').first.click()
+        expect(d).to_contain_text('距新營車站直線')
+        action('close')
+        assert 'stay' not in local()['days'][0]
         assert not errors, errors
         print(f'{w} × {h} 互動流程通過，分享連結含四晚，私有紀錄獨立，地圖標記可點選')
     except:

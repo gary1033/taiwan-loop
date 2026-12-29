@@ -133,8 +133,8 @@ export function search(index,day,options,favorites=new Set()){
       const d=distance(p.id,id)
       if(d<km){km=d;anchor=id}
     }
-    if((byRoute&&km>12||isAnchor&&km>15)&&!saved)continue
-    if(stay&&scope==='route'&&!words.length&&!saved&&km>20)continue
+    if((byRoute&&km>12||isAnchor&&km>(options.radius??15))&&!saved)continue
+    if(stay&&scope==='route'&&!words.length&&!saved&&km>(options.radius??20))continue
     const rank=words.reduce((s,w)=>{
       const word=simple(w)||w
       return s+(row.name===word ? 0 : row.aliases.includes(word) ? .5 : row.name.startsWith(word) ? 1 : row.name.includes(word) ? 2 : 3)
@@ -153,6 +153,17 @@ export function search(index,day,options,favorites=new Set()){
   const groups=Array.from(buckets.values()).filter(group=>group.length)
   for(let n=0;ordered.length<results.length;n++)for(const group of groups)if(group[n])ordered.push(group[n])
   return ordered
+}
+// Retain explicit town, county, keyword and bookmark selections. For an empty
+// proximity search, clearly distinguish nearby results from the wider area.
+export function browse(index,day,options,favorites){
+  const rows=search(index,day,options,favorites)
+  const {scope='route',type,saved,q=''}=options
+  const anchor=scope==='route'?day.base:scope
+  if(rows.length||type!=='stays'||saved||q.trim()||!get(anchor))return {rows}
+  const nearby=scope==='route'?20:15
+  const wider=search(index,day,{...options,radius:40},favorites).slice(0,3)
+  return wider.length?{rows:wider,wider:{nearby,anchor}}:{rows}
 }
 export const stayLink=p=>'https://www.taiwanstay.net.tw/TSA/web_page/TSA020200.jsp?hohi_id='+Number(p.id.slice(1))+'&sendurl=TSA020100'
 export const staySearch='https://www.taiwanstay.net.tw/TSA/web_page/TSA020100.jsp'

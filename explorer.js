@@ -7,6 +7,7 @@ const option=(value,name,selected)=>`<option value="${esc(value)}" ${value===sel
 const tagList=tags=>tags.map(t=>`<span>${esc(t)}</span>`).join('')
 const bookmark=(id,fav)=>btn('bookmark',fav?'取消收藏':'加入收藏','bookmark',`data-id="${esc(id)}" aria-pressed="${fav}"`)
 const stationText=s=>esc(get(s.id).name)+' · 直線 '+metric(s.km)
+const regionalSearch=county=>county?staySearch+'?hoci_city1='+encodeURIComponent(county.replace('台','臺')):staySearch
 
 export function explorerPanel(d,days,view,index,undo){
   const stay=view.type==='stays'
@@ -20,7 +21,7 @@ export function explorerPanel(d,days,view,index,undo){
   const choices=types.sights.map(t=>option(t,t,view.filter)).join('')
   const restrictions=[view.filter,...view.features].filter(Boolean)
   const caption=restrictions.length?restrictions[0]+(restrictions.length>1?' +'+(restrictions.length-1):''):'房型與設施'
-  const regionLink=stay&&region?staySearch+'?hoci_city1='+encodeURIComponent(view.scope.replace('台','臺')):staySearch
+  const regionLink=regionalSearch(region?view.scope:null)
   const current=stay&&d.stay?`<div class="chosen">
     <button data-action="detail-point" data-id="${d.stay}">${icon('circle-check',16)}<span>${esc(get(d.stay).name)}</span></button>
     <button data-action="drop-stay">移除</button></div>`:''
@@ -54,17 +55,17 @@ export function explorerPanel(d,days,view,index,undo){
     <button data-action="sources">資料說明</button>
   </div>`
 }
-export function summary(view,d,total){
+export function summary(view,d,total,wider){
   const stay=view.type==='stays'
   const {scope,q,saved}=view
   const anchor=get(scope)
-  const title=saved?'我的收藏':anchor?trim(anchor.name,11)+' 15 km 內':
+  const title=wider?'較遠的選項':saved?'我的收藏':anchor?trim(anchor.name,11)+' 15 km 內':
     scope==='route'&&!q.trim()?(stay?trim(get(d.base).name,10)+' 20 km 內':'各站 12 km 內'):scope==='route'?'全台搜尋':(view.town||'符合條件')
   return `<span>${esc(title)} · ${total.toLocaleString()} ${stay?'間':'處'}</span>
     ${view.q||view.filter||view.features.length||view.scope!=='route'||view.saved?'<button data-action="reset">重設篩選</button>':'<span>直線距離</span>'}`
 }
 
-export function resultList(page,total,view,d,favorites,full,days,index){
+export function resultList(page,total,view,d,favorites,full,days,index,wider){
   const stay=view.type==='stays'
   if(!page.length){
     const reason=view.saved?'目前沒有符合的收藏。按下地點旁的書籤，就能在這裡比較。':stay?'這個範圍尚未收錄符合的青旅，試試放寬條件或查詢台灣旅宿網。':'這裡沒有符合的景點。試著改選縣市、其他類型或縮短關鍵字。'
@@ -108,6 +109,10 @@ export function resultList(page,total,view,d,favorites,full,days,index){
     <button data-action="prev-page" ${view.page===0?'disabled':''}>${icon('chevron-left',16)}上一頁</button>
     <span>${view.page+1} / ${pages}</span>
     <button data-action="next-page" ${view.page===pages-1?'disabled':''}>下一頁${icon('chevron-right',16)}</button></div>`:''
+  if(wider){
+    const place=get(wider.anchor), county=place.area.slice(0,3)
+    return `<div class="further-stays">距${esc(place.name)} ${wider.nearby} 公里內未收錄符合的青旅。以下最遠放寬到直線 40 公里，請先確認交通。${link(regionalSearch(county),'查詢'+esc(county)+'其他旅宿 ↗')}</div>`+cards.join('')
+  }
   return cards.join('')+pager
 }
 

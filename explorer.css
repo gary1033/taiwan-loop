@@ -91,6 +91,8 @@
 .guide-foot button,.guide-foot a{min-height:30px;display:inline-flex;align-items:center}
 .no-results{padding:23px 15px;color:#556b78;text-align:center;font-size:14px;line-height:1.7;border-bottom:1px solid var(--line)}
 .no-results>svg{color:#569792;margin-bottom:10px}
+.further-stays{background:#fff6e7;color:#765023;font-size:13px;line-height:1.65;padding:10px 13px;border-radius:10px;margin:8px 0 2px}
+.further-stays a{display:block;width:fit-content;margin-top:3px;font-weight:650}
 .no-results .sub-action{margin-top:14px}
 #matches .pager{border:none;font-size:14px;color:#526a75;margin-top:0}
 #matches .pager button{min-height:42px}

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import {defaults,get,points,plan,describe,valid,setup,encode,decode,restore,navigation,distance} from '../planner.js'
-import {buildIndex,counties,facilities,insertion,search,stayLink,types} from '../discover.js'
+import {browse,buildIndex,counties,facilities,insertion,search,stayLink,types} from '../discover.js'
 import {nightKey,totals} from '../nights.js'
 
 const data = name=>JSON.parse(readFileSync(new URL('../assets/'+name+'.json',import.meta.url),'utf8'))
@@ -94,6 +94,31 @@ test('旅宿按抵達點直線距離排序，複選條件、區域及收藏可�
   assert.deepEqual(list.map(r=>r.row.p.id),nearest.slice(0,2))
   const featured=stays({scope:'高雄市',filter:'青年旅舍'})
   assert.ok(featured.length&&featured.every(s=>s.row.p.county==='高雄市'&&s.row.p.kind==='青年旅舍'))
+})
+
+test('附近無住宿才另列較遠選項，遵守縣市與設施，預設 2,448 組路線每晚均有候選',()=>{
+  const options={type:'stays',scope:'route'}
+  const sample={...days[0],base:'r新營'}
+  const wider=browse(index,sample,options)
+  assert.deepEqual(wider.wider,{nearby:20,anchor:'r新營'})
+  assert.equal(wider.rows.length,3)
+  assert.deepEqual(wider.rows,stays({scope:'all'},sample).slice(0,3))
+  assert.equal(browse(index,sample,{...options,scope:'新竹市'}).rows.length,0)
+  assert.equal(browse(index,sample,{...options,saved:true}).rows.length,0)
+  assert.equal(browse(index,sample,{...options,q:'無此關鍵字'}).rows.length,0)
+  const filtered=browse(index,sample,{...options,features:['自行車友善']})
+  assert.ok(filtered.rows.length&&filtered.rows.every(r=>r.row.tags.includes('自行車友善')))
+  const checked=new Map()
+  for(let start=0;start<17;start++)for(let end=-1;end<17;end++)for(const dir of [-1,1])for(const mode of ['car','bike','moto','rail']){
+    for(const day of describe(make({start,end,dir,mode})).slice(0,4)){
+      if(checked.has(day.base))continue
+      const {rows,wider}=browse(index,day,options)
+      assert.ok(rows.length>0,day.base)
+      if(wider)assert.ok(rows.length<=3&&rows.every(r=>r.km>20&&r.km<=40))
+      else assert.ok(rows.every(r=>r.km<=20))
+      checked.set(day.base,rows.length)
+    }
+  }
 })
 
 test('插入新景點只移動新站，不會移除原本的最後景點、改變舊順序或排在旅舍之後',()=>{

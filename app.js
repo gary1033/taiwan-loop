@@ -1,6 +1,6 @@
 import {Atlas} from './atlas.js'
 import {modes,cityNames,defaults,setup,get,plan,describe,valid,navigation,distance,decode,encode,restore} from './planner.js'
-import {buildIndex,search,insertion,counties} from './discover.js'
+import {buildIndex,search,browse,insertion,counties} from './discover.js'
 import {pageSize,explorerPanel,summary,resultList,pointInfo,guideDetail,facilityForm} from './explorer.js'
 import {esc,icon,btn,link,dateText,routeTitle,dayBadge,metric,trim} from './ui.js'
 import {nightKey,nightPanel,totals} from './nights.js'
@@ -286,8 +286,8 @@ function servicePicker(){
     return {filter:current.get('type')||'',features:current.getAll('feature')}
   }
   function count(){
-    const n=search(directory,days[active],{...view,...state()},favorites).length
-    $('apply-filters').textContent='顯示 '+n+' 間旅宿'
+    const {rows,wider}=browse(directory,days[active],{...view,...state()},favorites)
+    $('apply-filters').textContent=(wider?'顯示較遠的 ':'顯示 ')+rows.length+' 間旅宿'
   }
   form.onchange=count
   $('clear-filters').onclick=()=>{
@@ -303,11 +303,11 @@ function servicePicker(){
 }
 function updateResults(refit=true){
   const d=days[active]
-  const rows=search(directory,d,view,favorites)
+  const {rows,wider}=browse(directory,d,view,favorites)
   view.page=Math.max(0,Math.min(view.page,Math.ceil(rows.length/pageSize)-1))
   const page=rows.slice(view.page*pageSize,(view.page+1)*pageSize)
-  $('found').innerHTML=summary(view,d,rows.length)
-  $('matches').innerHTML=resultList(page,rows.length,view,d,favorites,isFull(),days,directory)
+  $('found').innerHTML=summary(view,d,rows.length,wider)
+  $('matches').innerHTML=resultList(page,rows.length,view,d,favorites,isFull(),days,directory,wider)
   const local=(view.scope==='route'&&!view.q.trim()&&!view.saved)
   const anchor=get(view.scope)?view.scope:(view.type==='stays'&&local?d.base:undefined)
   const ids=page.map(r=>r.row.p.id)
