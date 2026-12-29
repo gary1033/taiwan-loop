@@ -16,15 +16,49 @@
   <link rel="stylesheet" href="timing.css">
   <link rel="stylesheet" href="files.css">
   <link rel="stylesheet" href="team.css">
+  <link rel="stylesheet" href="projects.css">
   <title>環島日和｜台灣環島地圖與行程規劃</title>
   <script src="vendor/leaflet/leaflet.js"></script>
   <script type="module" src="app.js"></script>
 </head>
-<body>
+<body class="in-projects">
+  <div id="projects" role="main" aria-label="我的專案">
+    <div class="project-nav"><div class="project-width">
+      <div class="brand"><img src="assets/logo.svg" width="44" height="44" alt=""><span>環島日和<small>TAIWAN LOOP</small></span></div>
+      <button data-project="account" disabled><i data-icon="user-round"></i><span>登入</span></button>
+    </div></div>
+    <div class="project-width project-content">
+      <section class="project-cover">
+        <h1 tabindex="-1">我的旅行專案</h1>
+        <p>與旅伴一起，規劃下一趟台灣旅行。</p>
+        <div>
+          <button data-project="new" disabled><i data-icon="plus"></i>建立專案</button>
+          <button data-project="join" disabled><i data-icon="link-2"></i>加入共編</button>
+        </div>
+      </section>
+      <section class="project-shelf" aria-labelledby="library-title">
+        <div class="shelf-heading">
+          <h2 id="library-title">我的專案 <span id="project-count"></span></h2>
+          <button data-project="import" disabled><i data-icon="file-up"></i>匯入行程</button>
+          <input id="project-import" hidden type="file" accept=".json,.pdf,application/json,application/pdf" aria-label="匯入行程備份">
+        </div>
+        <div id="project-status" role="status">正在載入專案…</div>
+        <div id="project-cards"></div>
+        <div id="project-foot"></div>
+      </section>
+      <section class="sample-shelf">
+        <h2>從範例開始</h2>
+        <div>
+          <button data-project="five" disabled><img src="assets/cliffs.jpg" alt=""><span><b>東海岸美食之旅</b>5 天 4 夜 · 10 處美食</span><i data-icon="chevron-right"></i></button>
+          <button data-project="week" disabled><img src="assets/taitung.jpg" alt=""><span><b>慢遊台灣吃一圈</b>7 天 6 夜 · 12 間店</span><i data-icon="chevron-right"></i></button>
+        </div>
+      </section>
+    </div>
+  </div>
   <header class="site-header">
-    <button class="brand" data-action="home" aria-label="環島日和，回到全程">
+    <button class="brand" data-action="projects" aria-label="環島日和，回到我的專案" title="回到我的專案">
       <img src="assets/logo.svg" width="44" height="44" alt="">
-      <span>環島日和<small>TAIWAN LOOP</small></span>
+      <span>環島日和<small>‹ 我的專案</small></span>
     </button>
     <nav class="sections" aria-label="規劃工具">
       <button data-action="itinerary" aria-pressed="true"><i data-icon="map"></i>我的行程</button>

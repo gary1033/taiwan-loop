@@ -177,6 +177,7 @@ def exercise(browser, width, height):
         p = profile(browser, width, height, errors)
         loc = p.locator
         p.goto(url)
+        p.locator('[data-project=quick]').click(timeout=30000)
         expect(loc('.day-row')).to_have_count(5, timeout=30000)
         assert current(p) is None
         for path in [pdf, backup]:
@@ -215,6 +216,7 @@ def no_storage(browser):
     p = profile(browser, 390, 844, errors)
     p.add_init_script("""Object.defineProperty(window,'localStorage',{get(){throw Error('blocked')}})""")
     p.goto(url)
+    p.locator('[data-project=quick]').click(timeout=30000)
     loc = p.locator
     expect(loc('.day-row')).to_have_count(5, timeout=30000)
     loc('.save-tools').click()
@@ -244,6 +246,7 @@ def interrupted(browser):
       Storage.prototype.setItem=()=>{throw new DOMException('full','QuotaExceededError')}""")
     p.context.route('**/LoopTC.ttf', lambda route: route.abort())
     p.goto(url)
+    p.locator('[data-project=quick]').click(timeout=30000)
     loc = p.locator
     expect(loc('.day-row')).to_have_count(5, timeout=30000)
     loc('[data-action=settings-date]').click()

@@ -38,8 +38,9 @@ const errors={
 }
 const problem=e=>errors[e.code]??'目前無法完成操作，請確認網路連線後重試。'
 
-export function createCloud({current,isShared,popup,modal,notify,apply,restoreLocal,read,write}){
+export function createCloud({current,isShared,popup,modal,notify,apply,restoreLocal,read,write,atLibrary,refreshLibrary,beginPlan,projectName}){
   let api,user,ready,live,busy=false,view='',epoch=0,pin,mail='',pinTimer
+  let afterLogin,planning=false
   const get=s=>modal.querySelector(s)
   const enabled=()=>read(enabledKey,false)
   const enabledSet=value=>write(enabledKey,value)
@@ -64,6 +65,7 @@ export function createCloud({current,isShared,popup,modal,notify,apply,restoreLo
     view=screen
     popup(title,`<section id="cloud-panel">${offlineDemo}${content}<p id="team-message" role="status"></p></section>`,'team-modal')
     if(screen==='signin'||screen==='verify')get('input').after(get('#team-message'))
+    if(screen==='people')get('[data-team=copy]')?.after(get('#team-message'))
   }
   function publish(){
     const state=live?.state
@@ -91,6 +93,7 @@ export function createCloud({current,isShared,popup,modal,notify,apply,restoreLo
   }
   function detach(pause=true){
     epoch++
+    planning=false
     live?.stop()
     live=null
     if(pause)enabledSet(false)
@@ -107,7 +110,6 @@ export function createCloud({current,isShared,popup,modal,notify,apply,restoreLo
     if(!user)return
     detach(false)
     enabledSet({uid:user.uid,id:head.id})
-    history.replaceState(null,'',location.pathname+location.search)
     modal.close()
     live=new LiveTrip({store:api,uid:user.uid,head,apply,blocked,read,save:write,archive,
       status:publish,fail:e=>resumeLocal(problem(e))})
@@ -119,39 +121,83 @@ export function createCloud({current,isShared,popup,modal,notify,apply,restoreLo
     if(!ready)ready=import('./cloud-store.js').then(store=>{
       api=store
       return api.observeUser(account=>{
+        const changed=user!==undefined&&user?.uid!==account?.uid
         user=account
         if(live&&!sameUser())resumeLocal('已切回本機行程。')
+        if(changed&&atLibrary())refreshLibrary()
         if(!busy&&isOpen()&&view!=='loading')home()
       })
     }).catch(e=>{ready=null;throw e})
     return ready
   }
-  async function latest(preferred){
-    const token=epoch
-    const start=current()
+  async function library(){
+    await connect()
+    const items=[]
+    let partial=false
+    if(!user)return {items}
     const uid=user.uid
-    // A former collaborator's private list may still contain a trip from
-    // which they were removed. Skip it without revealing any of its data.
-    const ids=preferred?[preferred]:await api.recentlyOpened(uid,true)
-    for(const id of ids){
-      try{
-        const head=await api.fetchTrip(id)
-        if(epoch!==token||user?.uid!==uid||current()!==start||isShared()||invitation()||blocked())return false
-        activate(head)
-        return true
-      }catch(e){
-        if(preferred||!['permission-denied','not-found'].includes(e.code))throw e
-      }
+    const ids=await api.recentlyOpened(uid)
+    for(let i=0;i<ids.length&&user?.uid===uid&&atLibrary();i+=4){
+      const chunk=await Promise.all(ids.slice(i,i+4).map(async id=>{
+        try{
+          const head=await api.fetchTrip(id)
+          return {id,name:head.name,role:head.owner===uid?'雲端 · 我建立的':'共編 · 我加入的',trip:readRoute(head.route)}
+        }catch(e){
+          if(!['not-found','permission-denied'].includes(e.code))partial=true
+        }
+      }))
+      items.push(...chunk.filter(Boolean))
     }
-    return false
+    return {items:user?.uid===uid?items:[],partial}
+  }
+  async function pickProject(id,button){
+    if(!user||busy)return
+    busy=true
+    const uid=user.uid
+    try{
+      const head=await api.fetchTrip(id)
+      if(!button.isConnected||!atLibrary()||modal.open||user?.uid!==uid)return
+      await api.remember(uid,id)
+      if(button.isConnected&&atLibrary()&&!modal.open&&user?.uid===uid)activate(head)
+    }catch(e){
+      if(e.code==='unauthenticated'){user=null;ready=null}
+      throw e
+    }finally{busy=false}
+  }
+  async function newProject(name,trip,group,form){
+    if(!user||busy)throw {code:'unavailable'}
+    busy=true
+    const uid=user.uid
+    try{
+      const head=await api.create(uid,name,encode(trip))
+      if(!form.isConnected||!modal.open||user?.uid!==uid||!atLibrary())return
+      activate(head)
+      if(!group){beginPlan();return}
+      planning=true
+      show('邀請旅伴','issuing','<p role="status">已建立專案，正在產生共編連結…</p>')
+      try{
+        const details=await api.issue(head.id)
+        if(isOpen()&&view==='issuing'&&head.id===live?.id)await manage(details)
+      }catch(e){
+        if(isOpen()&&view==='issuing')show('專案已建立','issue-error','<p>尚未取得連結。'+esc(problem(e))+'</p>'+secondary('people','重新查看邀請')+primary('plan','先設定日期與路線'))
+      }
+    }catch(e){
+      if(e.code==='unauthenticated'){user=null;ready=null}
+      throw e
+    }finally{busy=false}
   }
   async function init(){
     const token=++epoch
     if(location.hash.startsWith('#join=')){
+      if(!invitation()){
+        history.replaceState(null,'',location.pathname+location.search)
+        notify('邀請連結不完整，請向建立者索取新連結。')
+        return
+      }
       await open()
       return
     }
-    const pref=enabled()
+    const pref=history.state?.cloud
     if(!pref||!config||isShared())return
     const start=current()
     try{
@@ -159,15 +205,20 @@ export function createCloud({current,isShared,popup,modal,notify,apply,restoreLo
       if(token!==epoch||start!==current())return
       if(!user||user.uid!==pref.uid){
         enabledSet(false)
-        notify('正顯示本機行程。請在「雲端共編」重新登入原信箱。')
+        notify('請用原本的信箱登入，再從我的專案開啟行程。')
         return
       }
-      if(!await latest(pref.id)&&!isShared()&&token===epoch)notify('可在雲端共編中開啟上次的行程。')
+      const head=await api.fetchTrip(pref.id)
+      if(token===epoch&&user?.uid===pref.uid&&start===current()&&!modal.open&&atLibrary())activate(head)
     }catch(e){
       if(epoch!==token)return
       if(e.code==='permission-denied'||e.code==='not-found')enabledSet(false)
-      notify('正顯示本機行程。'+problem(e))
+      notify(problem(e))
     }
+  }
+  function signIn(then){
+    afterLogin=then
+    return open()
   }
   async function open(){
     if(!config){
@@ -212,7 +263,7 @@ export function createCloud({current,isShared,popup,modal,notify,apply,restoreLo
       pin=null
       show(join?'加入旅伴的行程':'雲端同步與共編','signin',`
         <div class="team-intro">${icon('cloud',29)}<div><h3>${join?'和旅伴一起排行程':'換台裝置，接著規劃'}</h3>
-          <p>${join?'先驗證信箱，再確認加入共編。':'用同一個信箱登入，就能接續最近的雲端行程。首次上傳需自行確認。'}</p></div></div>
+          <p>${join?'先驗證信箱，再確認加入共編。':atLibrary()?(afterLogin?'登入後會回到專案設定，確認後才會建立。':'登入後即可查看自己的雲端專案與已加入的共編行程。'):'用同一個信箱登入，就能接續最近的雲端行程。首次上傳需自行確認。'}</p></div></div>
         <label for="team-email">電子郵件</label>
         <input id="team-email" type="email" inputmode="email" maxlength="254" spellcheck="false" autocomplete="email" autocapitalize="none" placeholder="you@example.com" required value="${esc(mail)}">
         ${primary('login','寄送驗證碼')}
@@ -226,6 +277,10 @@ export function createCloud({current,isShared,popup,modal,notify,apply,restoreLo
         <label for="team-nickname">給建立者看的暱稱</label>
         <input id="team-nickname" maxlength="24" value="旅伴" autocomplete="off">
         ${primary('join','確認加入共編')}${secondary('cancel-join','取消加入')}${privacy}`)
+      return
+    }
+    if(atLibrary()){
+      show('我的帳號','account',account+'<p>已登入，可以從「我的專案」開啟雲端行程。</p>'+primary('library','回我的專案'))
       return
     }
     if(!live){
@@ -246,7 +301,7 @@ export function createCloud({current,isShared,popup,modal,notify,apply,restoreLo
   function createForm(){
     const t=current()
     show('新雲端行程','create',`${back}${subtitle(t)}
-      <label for="team-name">行程名稱</label><input id="team-name" maxlength="48" autocomplete="off" value="${esc(tripLabel(t))}">
+      <label for="team-name">行程名稱</label><input id="team-name" maxlength="48" autocomplete="off" value="${esc(projectName()||tripLabel(t))}">
       <p>建立後只限本人使用。你可以再產生邀請連結，讓旅伴加入。</p>
       ${primary('confirm-create','建立並開啟同步')}${privacy}`)
   }
@@ -264,17 +319,19 @@ export function createCloud({current,isShared,popup,modal,notify,apply,restoreLo
     }))
     if(isOpen())show('我的雲端行程','list',back+(rows.join('')||'<p>尚無可使用的雲端行程。</p>')+secondary('create','另存目前行程到雲端'))
   }
-  async function manage(){
+  async function manage(details){
     const id=live.id
-    const {people,code,expires}=await api.manage(id)
+    const {people,code,expires}=details??await api.manage(id)
     if(!isOpen()||!live||live.id!==id)return
     const copy=code?`<p>邀請有效至 ${esc(new Date(expires).toLocaleString('zh-TW',{hour12:false}))}。</p>
       <label for="team-link">共編邀請連結</label><input id="team-link" readonly value="${esc(linkFor(id,code))}">
-      ${primary('copy',icon('copy',17)+'複製邀請連結')}${secondary('revoke','停用連結，保留現有成員')}`:
+      ${primary('copy',icon('copy',17)+'複製邀請連結')}${navigator.share?secondary('send-invite',icon('send',17)+'分享邀請給旅伴'):''}`:
       primary('issue','產生 7 天有效的邀請連結')
-    show('邀請與管理旅伴','people',`${back}
+    show('邀請與管理旅伴','people',`${planning?'<div class="team-trip"><strong>'+esc(live.head.name)+'</strong>專案已建立，將連結傳給旅伴即可一起編輯。</div>':back}
       <p>持有有效連結的人可驗證信箱加入，並修改這份行程。請只交給信任的旅伴。</p>
       ${copy}
+      ${planning?primary('plan','下一步，設定日期與路線 '+icon('arrow-right',18)):''}
+      ${code?secondary('revoke','停用連結，保留現有成員'):''}
       <h3>共編成員 · ${people.length+1} 人</h3>
       <div class="member-line">我（建立者）</div>${people.map(p=>`<div class="member-line"><span>${esc(p.name)} · ${esc(p.uid.slice(-5))}</span>
         <button class="team-danger" data-team="remove" data-uid="${esc(p.uid)}">移除</button></div>`).join('')}
@@ -296,7 +353,7 @@ export function createCloud({current,isShared,popup,modal,notify,apply,restoreLo
   async function action(b){
     const op=b.dataset.team
     if(busy)return
-    if(!navigator.onLine&&!['home','cancel-join','conflict','remote','mine','local','change-email','open'].includes(op)){
+    if(!navigator.onLine&&!['home','cancel-join','conflict','remote','mine','local','change-email','open','plan','copy','send-invite','library'].includes(op)){
       info('目前離線，重新連線後再試。',true)
       return
     }
@@ -308,6 +365,8 @@ export function createCloud({current,isShared,popup,modal,notify,apply,restoreLo
     b.disabled=true
     try{
       if(op==='home')home()
+      else if(op==='plan'){planning=false;beginPlan()}
+      else if(op==='library')modal.close()
       else if(op==='open')await open()
       else if(op==='change-email'){
         pin=null
@@ -332,20 +391,27 @@ export function createCloud({current,isShared,popup,modal,notify,apply,restoreLo
         user=await api.login(pin,input.value)
         mail='';pin=null
         if(!isOpen())return
-        show('雲端同步與共編','signed-in','<p role="status">已登入，正在讀取最近的行程…</p>')
-        if(!invitation()&&!isShared()&&await latest())return
+        if(atLibrary()&&!invitation()){
+          const next=afterLogin
+          afterLogin=null
+          modal.close()
+          next?.()
+          return
+        }
         if(isOpen())home()
       }else if(op==='logout'){
         await api.logout()
         detach()
         user=null
         modal.close()
-        restoreLocal()
+        if(atLibrary())refreshLibrary()
+        else restoreLocal()
         notify('已登出，顯示這個瀏覽器的行程。')
       }else if(op==='cancel-join'){
         history.replaceState(null,'',location.pathname+location.search)
         modal.close()
-        await init()
+        if(atLibrary())refreshLibrary()
+        else await init()
       }else if(op==='create')createForm()
       else if(op==='confirm-create'||op==='join'){
         const field=get(op==='join'?'#team-nickname':'#team-name')
@@ -362,11 +428,17 @@ export function createCloud({current,isShared,popup,modal,notify,apply,restoreLo
         if(isOpen())activate(head)
       }else if(op==='local')resumeLocal('已切回本機行程，雲端行程仍保留。')
       else if(op==='retry')live.connectivity(navigator.onLine)
-      else if(op==='people')await manage()
-      else if(op==='issue'||op==='revoke'){
-        if(op==='issue')await api.issue(live.id)
-        else await api.revoke(live.id)
+      else if(op==='people'){
+        if(!isOpen())show('邀請與管理旅伴','loading-members','<p>正在取得邀請資訊…</p>')
         await manage()
+      }
+      else if(op==='issue'||op==='revoke'){
+        const id=live.id
+        const data=await (op==='issue'?api.issue(id):api.revoke(id))
+        if(live?.id===id&&isOpen())await manage(data)
+      }else if(op==='send-invite'){
+        try{await navigator.share({title:live.head.name+' · 環島日和共編邀請',url:get('#team-link').value})}
+        catch(e){if(e.name!=='AbortError')info('無法啟動分享，請改用複製邀請連結。',true)}
       }else if(op==='copy'){
         const field=get('#team-link')
         try{await navigator.clipboard.writeText(field.value);info('已複製邀請連結。')}
@@ -412,12 +484,25 @@ export function createCloud({current,isShared,popup,modal,notify,apply,restoreLo
     e.preventDefault()
     get('[data-team="'+op+'"]')?.click()
   })
-  modal.addEventListener('close',()=>live?.queue())
+  modal.addEventListener('close',()=>{
+    if(!modal.open){
+      afterLogin=null
+      planning=false
+      if(location.hash.startsWith('#join='))history.replaceState(null,'',location.pathname+location.search)
+    }
+    live?.queue()
+  })
   window.addEventListener('online',()=>live?.connectivity(true))
   window.addEventListener('offline',()=>live?.connectivity(false))
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)live?.queue()})
   return {
-    init,open,publish,detach,
+    init,open,publish,detach,signIn,library,pickProject,newProject,problem,
+    get user(){return user},
+    get known(){return !!(config&&(user||enabled()||read('taiwan-loop.account.changed.1',false)))},
+    get identity(){return live?{uid:live.uid,id:live.id}:null},
+    get owner(){return !!isOwner()},
+    get pristine(){return live?.head.rev===1&&!live.dirty},
+    get name(){return live?.head.name},
     edit:t=>live.edit(encode(t)),
     get active(){return !!live},
     get dirty(){return !!live?.dirty},

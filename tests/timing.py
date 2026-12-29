@@ -60,6 +60,7 @@ def run(browser, width, height):
 
     try:
         page.goto(url, wait_until='domcontentloaded')
+        page.locator('[data-project=quick]').click(timeout=30000)
         expect(loc('.day-row')).to_have_count(5, timeout=24000)
         expect(loc('.day-hours').first).to_contain_text('15:35')
         if mobile:

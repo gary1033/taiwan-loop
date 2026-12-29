@@ -12,6 +12,7 @@ import {editParty} from './party-ui.js'
 import {foodFive,foodWeek} from './sample.js'
 import {openFiles} from './files-ui.js'
 import {createCloud} from './cloud-ui.js'
+import {localProjects,mountProjects} from './projects.js'
 import {onDate,setTime,timeText} from './timing.js'
 import {editTimes,timingLink,dayCaption,dayClock,stopClock,candidateClock,plannedClock,levelText} from './timing-ui.js'
 
@@ -22,7 +23,6 @@ const chip=(a,i,t)=>`<button data-action="${a}">${icon(i,17)}${t}${icon('chevron
 const modeName=()=>trip.days.every(d=>d.mode===trip.mode)?modes[trip.mode].label:'混搭'
 const roadURL='https://168.thb.gov.tw/thb168'
 const trainURL='https://tip.railway.gov.tw/tra-tip-web/tip/tip001/tip112/querybytime'
-const key='taiwan-loop.plan.1'
 const examples=new Map([
   ['#food-five',{make:foodFive,label:'五天美食範例 · 10 個美食地點與 4 晚住宿候選，尚未訂房。'}],
   ['#food-week',{make:foodWeek,label:'七天美食範例 · 12 間店與 6 晚住宿候選，尚未訂房。'}]
@@ -32,10 +32,17 @@ const safeWrite=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return tru
 const copyTrip=t=>JSON.parse(JSON.stringify(t))
 let trip,days,atlas,active=-1,editing=false,undo=null,toastTimeout,shared=false,saveFailed=false
 let directory,view=null,cloud
+const store=localProjects(safeRead,safeWrite)
+let projects,localId=history.state?.local||'',localName=''
+const atLibrary=()=>document.body.classList.contains('in-projects')
+const projectName=()=>cloud?.name||(!shared&&localName)||''
+const privateKey=key=>{
+  const account=cloud?.identity
+  return account?key+'.'+account.uid+'.'+account.id:localId?key+'.'+localId:key
+}
 const favoriteKey='taiwan-loop.favorites.1'
 const favorites=new Set([safeRead(favoriteKey,[])].flat().filter(id=>typeof id==='string'))
 const checks=['確認沿途天氣與海岸風浪','查看蘇花、南迴路況或台鐵班次','確認住宿及入住時間','確認車況、票券和轉乘時間','帶齊證件、健保卡及常用藥','準備飲水、防曬、雨具與行動電源','把行程連結傳給同行旅伴']
-const ticked=new Set([safeRead('tw-packing',[])].flat().filter(Number.isInteger))
 function notify(message){
   clearTimeout(toastTimeout)
   $('toast').textContent=message
@@ -46,7 +53,8 @@ function loadTrip(){
   saveFailed=false
   clearTimeout(toastTimeout)
   $('toast').classList.remove('on')
-  const saved=restore(safeRead(key,null))
+  const saved=store.load(localId)
+  localName=saved?.name||''
   const sample=examples.get(location.hash)
   const hasLink=sample||location.hash.startsWith('#trip=')
   const incoming=sample?restore(sample.make()):hasLink?decode(location.hash.slice(6)):null
@@ -60,9 +68,8 @@ function commit(t,msg,redraw=true){
   if(!valid(t)){notify('這次變更無法套用，請檢查停靠點。');return}
   undo=trip
   trip=t
-  if(shared)history.replaceState(null,'','#trip='+encode(trip))
-  else if(location.hash)history.replaceState(null,'',location.pathname+location.search)
-  const ok=shared||(cloud?.active?cloud.edit(trip):safeWrite(key,trip))
+  if(shared)history.replaceState(history.state,'','#trip='+encode(trip))
+  const ok=shared||(cloud?.active?cloud.edit(trip):store.save(localId,trip))
   saveFailed=!ok
   render(redraw)
   if(!ok)notify('瀏覽器未能儲存，請用「儲存 / PDF」下載備份。')
@@ -80,12 +87,12 @@ function overview(){
   const count=new Set(days.flatMap(d=>d.stops)).size
   const round=trip.end===-1||trip.start===trip.end
   const direction=trip.dir===1?'順時針':'逆時針'
-  const title=round?'台灣環島地圖':'台灣旅行地圖'
+  const title=projectName()||(round?'台灣環島地圖':'台灣旅行地圖')
   const nights=days.length-1
   const party=rooms(trip.people,trip.room)
   const period=rangeText(trip.date,days.length)
   panel.innerHTML=`<section class="hero">
-    <h1>${title}</h1>
+    <h1 title="${esc(title)}">${esc(title)}</h1>
     <div class="summary${days.length>=100?' long-summary':''}"><span><button class="set-duration" data-action="settings-duration" aria-label="更改旅行天數和日期">${icon('calendar-days',16)}${durationText(days.length)}${icon('chevron-down',13)}</button></span><span>${icon('route',16)}約 ${total.toLocaleString()} km</span><span>${icon('map-pin',16)}${count} 站</span></div>
   </section>
   <div class="choices">
@@ -245,10 +252,11 @@ const cityOptions=val=>cityNames.map((name,i)=>`<option value="${i}" ${i===val?'
 function modeOptions(selected){
   return `<div class="mode-options">${Object.entries(modes).map(([id,m])=>`<label><input type="radio" name="mode" value="${id}" ${id===selected?'checked':''}>${icon(m.icon,23)}${m.label}</label>`).join('')}</div>`
 }
-function settings(onlyDay=false,focus=''){
+function settings(onlyDay=false,focus='',first=false){
   const mode=onlyDay?days[active].mode:trip.mode
-  popup(onlyDay?'第 '+(active+1)+' 天的交通方式':'行程設定',`
+  popup(onlyDay?'第 '+(active+1)+' 天的交通方式':first?'設定日期與路線':'行程設定',`
   <form id="settings">
+  ${first?'<p class="project-summary">'+esc(projectName())+' · '+(trip.people??1)+' 人同行</p>':''}
   ${onlyDay?'':calendarFields(trip)}
   ${onlyDay?'':`<div class="field-grid">
    <label>出發地<select name="start">${cityOptions(trip.start)}</select></label>
@@ -260,6 +268,7 @@ function settings(onlyDay=false,focus=''){
   </div></fieldset>`}
   <fieldset><legend>${onlyDay?'':'主要'}交通方式</legend>${modeOptions(mode)}</fieldset>
   <p id="hint">${modes[mode].hint}</p>
+  ${first?'<label class="suggest-stops"><input type="checkbox" name="suggest" checked>自動排入沿途推薦景點</label>':''}
   ${onlyDay?'':scheduleFooter}
   <button type="submit" class="primary wide-action">${onlyDay?'套用至當天':'套用設定'}</button></form>`)
   const form=$('settings')
@@ -276,6 +285,9 @@ function settings(onlyDay=false,focus=''){
   }
   modal.classList.add('schedule-modal')
   bindSchedule(form,trip,(value,replan,resized)=>{
+    if(first&&!form.elements.suggest.checked){
+      value.days=value.days.map(d=>({...d,via:[],meals:undefined,times:undefined}))
+    }
     modal.close()
     active=-1;editing=false;view=null;panel.scrollTop=0
     commit(value,replan?'已重新規劃 '+value.days.length+' 天行程':resized?'已調整天數，請核對各站和住宿日期':'設定已儲存')
@@ -524,7 +536,7 @@ function movePoint(index){
   }
 }
 function nightList(){
-  popup('住宿規劃 · '+(days.length-1)+' 晚',nightPanel(days,shared,safeRead,trip),'night-modal')
+  popup('住宿規劃 · '+(days.length-1)+' 晚',nightPanel(days,shared,(k,v)=>safeRead(privateKey(k),v),trip),'night-modal')
   const plan=$('night-plan')
   plan.onchange=e=>{
     const i=e.target.dataset.nightRoom
@@ -560,7 +572,7 @@ function nightList(){
       row.querySelector('.night-quote').textContent=quote===null?'':'本晚 NT$ '+money(quote)+' · 每人約 NT$ '+money(quote/d.group.people)
       const record={booked,cost,basis}
       records.push({...record,group:d.group})
-      if(event&&event.target.closest('.booking-note')&&row.contains(event.target)&&!safeWrite(nightKey(d),record)){
+      if(event&&event.target.closest('.booking-note')&&row.contains(event.target)&&!safeWrite(privateKey(nightKey(d)),record)){
         $('storage-status').textContent='瀏覽器限制本機儲存，金額與註記無法保存。'
       }
     }
@@ -575,6 +587,8 @@ function nightList(){
   update()
 }
 function checklist(){
+  const key=privateKey('tw-packing')
+  const ticked=new Set([safeRead(key,[])].flat().filter(Number.isInteger))
   const visibleChecks=checks.map((s,i)=>({s,i})).filter(({i})=>i!==2||days.length>1)
   popup('行前清單',`<div class="check-progress"></div><div id="todos">${visibleChecks.map(({s,i})=>`<label><input type="checkbox" value="${i}" ${ticked.has(i)?'checked':''}><span>${s}</span></label>`).join('')}</div>
     <div class="resources">${link(roadURL,'公路局路況 ↗')}${link(trainURL,'台鐵時刻 ↗')}${link('https://www.cwa.gov.tw/V8/C/W/County/index.html','天氣預報 ↗')}</div>
@@ -585,14 +599,15 @@ function checklist(){
     const i=+e.target.value
     if(e.target.checked)ticked.add(i)
     else ticked.delete(i)
-    safeWrite('tw-packing',[...ticked])
+    safeWrite(key,[...ticked])
     progress()
   }
   progress()
 }
 function share(){
   const url=location.origin+location.pathname+'#trip='+encode(trip)
-  popup('分享行程',`<p>副本包含同行人數、分房、日期、交通、站點和時間。私人費用、訂房註記、收藏和清單會留在本機。分享副本後，變更不會同步。</p>
+  popup('分享行程',`${cloud.owner?'<button class="file-cloud" data-team="people">'+icon('user-plus',18)+'取得共編邀請連結</button>':''}
+    <p>以下是獨立副本，變更不會同步。包含同行人數、分房、日期、交通、站點和時間。私人費用、訂房註記、收藏和清單會留在本機。</p>
     <input id="share-url" aria-label="行程連結" readonly value="${esc(url)}">
     <button id="copy" class="primary wide-action">${icon('copy')}複製行程連結</button>
     ${navigator.share?'<button id="send" class="sub-action">分享給旅伴</button>':''}
@@ -612,12 +627,58 @@ function share(){
 function contract(){
   if(document.body.classList.contains('expanded'))document.querySelector('[data-action="expand"]').click()
 }
+function editor(){
+  const historyAction=atLibrary()&&!location.hash&&!history.state?'pushState':'replaceState'
+  document.body.classList.remove('in-projects')
+  if(!shared)history[historyAction]({local:localId,cloud:cloud.identity},'',location.pathname+location.search)
+  $('projects').hidden=true
+  contract()
+  atlas.resize()
+  select(-1)
+}
+function openLocal(id){
+  if(id&&!store.load(id)){notify('找不到這份本機專案。');projects.refresh();return}
+  modal.close()
+  cloud.detach()
+  localId=id
+  if(location.hash)history.replaceState(null,'',location.pathname+location.search)
+  loadTrip()
+  undo=null
+  editor()
+}
+function library(){
+  if(cloud.dirty){
+    notify('有尚未同步的變更，請等候同步或先處理衝突。')
+    cloud.open()
+    return
+  }
+  if(saveFailed&&!atLibrary()){
+    popup('尚未儲存行程','<p>瀏覽器沒有儲存這次的修改。請先下載備份，再回我的專案。</p><button class="primary wide-action" data-action="files">儲存 / PDF</button><button class="sub-action" data-action="discard">放棄未儲存修改，回我的專案</button>')
+    return
+  }
+  modal.close()
+  contract()
+  cloud.detach()
+  history.replaceState(null,'',location.pathname+location.search)
+  document.body.classList.add('in-projects')
+  $('projects').hidden=false
+  localId=''
+  localName=''
+  shared=false
+  undo=null
+  trip=plan({...defaults})
+  select(-1)
+  modal.replaceChildren()
+  $('projects').scrollTop=0
+  $('projects').querySelector('h1').focus({preventScroll:true})
+  projects.refresh()
+}
 function openPersonal(value,message){
   if(cloud?.dirty){notify('請先處理待同步的修改。');return false}
-  const old=shared||cloud?.active?(restore(safeRead(key,null))?.trip??plan({...defaults})):trip
-  if(!safeWrite(key,value))return false
+  const old=shared||cloud?.active?(store.load(localId)?.trip??plan({...defaults})):trip
+  if(!store.save(localId,value))return false
   cloud?.detach()
-  history.replaceState(null,'',location.pathname+location.search)
+  history.replaceState({local:localId},'',location.pathname+location.search)
   trip=value
   shared=false
   saveFailed=false
@@ -633,6 +694,8 @@ function handle(action,el){
   const {id,when}=el.dataset
   const i=when==null?active:+when
   switch(action){
+    case 'projects':library();break
+    case 'discard':saveFailed=false;library();break
     case 'cloud':cloud.open();break
     case 'party':{
       const backToNights=modal.open&&!!$('night-plan')
@@ -643,9 +706,9 @@ function handle(action,el){
       })
       break
     }
-    case 'original':location.hash='';break
+    case 'original':openLocal(localId);break
     case 'files':{
-      const saved=restore(safeRead(key,null))?.trip
+      const saved=store.load(localId)?.trip
       const stored=saveFailed?false:saved?encode(saved)===encode(trip):null
       openFiles({trip,days,shared,stored,popup,modal,cloud,
         load:t=>openPersonal(t,'已開啟行程，可復原上次修改')})
@@ -658,10 +721,11 @@ function handle(action,el){
         commit(value,'已更新行程時間',false)
       }})
       break
+    case 'copy-project':projects.copy(trip);break
     case 'save-copy':
-      popup('存為我的行程',`<p>要把這份 ${durationText(days.length)}的行程存到目前瀏覽器嗎？這會取代原有行程，可立即復原。收藏和個人訂房紀錄會保留。</p>
-        <button class="primary wide-action" data-action="confirm-copy">確認儲存</button>
-        <button class="sub-action" data-action="close">保留原有行程</button>`)
+      popup('存為我的行程',`<p>將這份 ${durationText(days.length)}的行程另存為本機專案，可與其他行程分開編輯。</p>
+        <button class="primary wide-action" data-action="copy-project">${icon('plus')}另存為新專案</button>
+        <button class="sub-action" data-action="confirm-copy">${store.load(localId)?'取代「'+esc(localName||'原有行程')+'」（可復原）':'直接存為本機行程'}</button>`)
       break
     case 'confirm-copy':{
       if(shared&&!openPersonal(trip,'已存為我的行程，可復原上次修改')){
@@ -781,19 +845,40 @@ async function start(){
   atlas=new Atlas(i=>select(i),showPoint,notify,chooseCity)
   cloud=createCloud({
     current:()=>trip,isShared:()=>shared,popup,modal,notify,read:safeRead,write:safeWrite,
+    atLibrary,refreshLibrary:()=>projects.refresh(),beginPlan:()=>settings(false,'',cloud.pristine),projectName,
     apply:(value,first)=>{
       const reset=first||value.days.length!==trip.days.length
       trip=value
       shared=false
       saveFailed=false
       undo=null
-      if(reset){contract();select(-1)}
+      if(first)editor()
+      else if(reset){contract();select(-1)}
       else render(false)
     },
-    restoreLocal:()=>{loadTrip();undo=null;contract();select(-1)}
+    restoreLocal:()=>{if(store.load(localId))openLocal(localId);else library()}
   })
-  render()
-  cloud.init()
+  projects=mountProjects({cloud,store,popup,modal,notify,enter:openLocal,settings:()=>settings(false,'',true)})
+  function route(){
+    if(location.hash.startsWith('#join=')){
+      libraryForInvite()
+      return
+    }
+    if(shared){editor();return}
+    if(history.state?.cloud){
+      render()
+      projects.refresh()
+      cloud.init()
+    }else if(history.state?.local!==undefined)openLocal(history.state.local)
+    else library()
+  }
+  function libraryForInvite(){
+    document.body.classList.add('in-projects')
+    $('projects').hidden=false
+    projects.refresh()
+    cloud.init()
+  }
+  route()
   function highlight(event){
     const id=event.target.closest('.candidate')?.dataset.result
     for(const pin of document.querySelectorAll('.index-pin'))pin.classList.toggle('highlight',pin.dataset.pin===id)
@@ -827,13 +912,18 @@ async function start(){
     const box=modal.getBoundingClientRect()
     if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)modal.close()
   })
-  window.addEventListener('hashchange',()=>{
+  window.addEventListener('popstate',()=>{
+    if(cloud.dirty||saveFailed){
+      history.pushState({local:localId,cloud:cloud.identity},'',location.pathname+location.search)
+      library()
+      return
+    }
     cloud.detach(false)
+    if(history.state?.local!==undefined)localId=history.state.local
     loadTrip()
     undo=null
     modal.close()
-    select(-1)
-    cloud.init()
+    route()
   })
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape'&&!modal.open&&document.body.classList.contains('expanded'))document.querySelector('[data-action="expand"]').click()
@@ -842,4 +932,5 @@ async function start(){
 start().catch(err=>{
   console.error(err)
   panel.innerHTML='<div class="loading">載入行程時發生問題，請重新整理。<button onclick="location.reload()">重新載入</button></div>'
+  $('project-status').textContent='載入專案時發生問題，請重新整理。'
 })

@@ -42,6 +42,7 @@ def exercise(browser,w,h):
         assert not failures,failures
     try:
         p.goto(url,wait_until='domcontentloaded',timeout=30000)
+        p.locator('[data-project=quick]').click(timeout=30000)
         expect(p.locator('.day-row')).to_have_count(5,timeout=20000)
         city=p.locator('.marker .city').first
         if w>=390 and not city.count():
@@ -51,7 +52,7 @@ def exercise(browser,w,h):
             city.click()
             expect(p.locator('#scope option:checked')).to_contain_text('屏東' if label=='恆春' else label)
             expect(p.locator('.candidate').first).to_be_visible()
-            action('home')
+            p.locator('#days [data-day="-1"]').click()
         action('sights')
         expect(p.locator('.candidate')).to_have_count(6)
         screen('sights')
@@ -179,7 +180,7 @@ def exercise(browser,w,h):
         assert 'hoci_city1' in p.locator('.guide-foot a').get_attribute('href')
         action('all')
         expect(p.locator('#found')).to_contain_text('195 間')
-        action('home')
+        p.locator('#days [data-day="-1"]').click()
         p.goto(shared,wait_until='domcontentloaded')
         expect(p.locator('.shared-note')).to_be_visible(timeout=15000)
         action('nights','#panel')

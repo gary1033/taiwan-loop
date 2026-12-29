@@ -15,9 +15,12 @@ node tools/cloud-preview.mjs
 
 預覽網址為 [http://127.0.0.1:4188/](http://127.0.0.1:4188/)。預覽限此電腦，在兩個獨立瀏覽器或一般與無痕視窗使用 `owner@example.com` 和 `guest@example.com`，依畫面上的測試碼登入。此服務僅接受 `example.com` 測試信箱，不會寄信。關閉伺服器後清空記憶體中的測試資料。一般 8080 靜態預覽不會連到後端。
 
-在另一個 PowerShell 視窗執行下列測試。測試使用真正的 Appwrite Web SDK、同一份共編邏輯和本機模擬的登入、資料表、函式及 Realtime 服務。不會向正式專案送出請求。各瀏覽器核心須已在本機安裝。
+在另一個 PowerShell 視窗執行下列測試。測試使用真正的 Appwrite Web SDK、同一份共編邏輯和本機模擬的登入、資料表、函式及 Realtime 服務。不會向正式專案送出請求。各瀏覽器核心須已在本機安裝。projects.py 驗證專案首頁、分開儲存、邀請與登入後接續。cloud.py 驗證同步、衝突和移除成員。
 
 ```powershell
+python tests/projects.py chromium
+python tests/projects.py firefox
+python tests/projects.py webkit
 python tests/cloud.py chromium
 python tests/cloud.py firefox
 python tests/cloud.py webkit

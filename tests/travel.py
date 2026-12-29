@@ -41,6 +41,7 @@ def exercise(browser,w,h):
     submit=loc('#settings [type=submit]')
     try:
         p.goto(url,wait_until='domcontentloaded')
+        p.locator('[data-project=quick]').click(timeout=30000)
         expect(loc('.day-row')).to_have_count(5,timeout=24000)
         screenshot('home')
         action('settings-duration')

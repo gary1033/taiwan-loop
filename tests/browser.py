@@ -22,6 +22,7 @@ with sync_playwright() as x:
             return p.evaluate("JSON.parse(localStorage.getItem('taiwan-loop.plan.1'))")
         try:
             p.goto(url,wait_until='networkidle',timeout=25000)
+            p.locator('[data-project=quick]').click(timeout=30000)
             assert p.locator('.day-row').count()==5
             assert len(p.locator('.day-badge').all())==5
             screen('start')

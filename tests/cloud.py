@@ -23,7 +23,12 @@ def device(browser, width, link=url):
     p.on('pageerror', lambda e: errors.append(str(e).split('?')[0]))
     p.on('request', lambda r: errors.append('unexpected remote request') if 'cloud.appwrite.io' in r.url else None)
     p.goto(link, wait_until='domcontentloaded')
-    expect(p.locator('.day-row').first).to_be_visible()
+    if '#join=' in link:
+        expect(p.locator('#cloud-panel')).to_be_visible()
+    elif link == url:
+        expect(p.locator('[data-project=new]')).to_be_enabled()
+    else:
+        expect(p.locator('.day-row').first).to_be_visible()
     return p
 
 
@@ -126,7 +131,9 @@ def exercise(browser):
     assert trip(desktop) == local
     phone = device(second, 390)
     m = phone.locator
+    m('.project-nav [data-project=account]').click()
     login(phone, owner, new=False)
+    m('[data-project=cloud]').click()
     synced(phone)
     assert trip(phone) == local
     m('#panel [data-action=nights]').click()
@@ -241,6 +248,7 @@ def exercise(browser):
     synced(desktop)
     context.set_offline(False)
     replacement.goto(url)
+    replacement.locator('[data-project=cloud]').click()
     phone, m = replacement, replacement.locator
     phone.on('pageerror', lambda e: errors.append(str(e).split('?')[0]))
     pages.append(phone)

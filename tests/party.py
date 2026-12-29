@@ -37,6 +37,7 @@ def exercise(browser, width, height):
 
     try:
         p.goto(url)
+        p.locator('[data-project=quick]').click(timeout=30000)
         expect(q('.day-row')).to_have_count(5, timeout=30000)
         q('.party-button').click()
         people = q('#travelers')
