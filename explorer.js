@@ -32,6 +32,7 @@ export function explorerPanel(d,days,view,index,undo){
       ${undo?btn('undo','復原上次修改','undo-2'):''}
       <button class="edit-link" data-action="return-day">看行程 ${icon('chevron-right',15)}</button>
     </div></div>
+    ${stay?`<button class="stay-demand" data-action="nights">${icon('users-round',17)}${d.group.people} 人同行 · 需求 ${d.group.summary}<span>分房</span></button>`:''}
     ${current}
     <div class="find-row">
       <label class="search-bar">${icon('search',18)}<input id="find" autocomplete="off" type="search" value="${esc(view.q)}" placeholder="${stay?'搜尋青旅、地區或地址':food?'搜尋菜名、店名或地區':'搜尋景點、車站或地區'}" aria-label="${stay?'搜尋旅宿':food?'搜尋美食':'搜尋景點'}"></label>
@@ -134,6 +135,7 @@ export function pointInfo(p,d,item,favorites,view,full,occupied){
     ${p.en?`<p class="hostel-en">${esc(p.en)}</p>`:''}
     <div class="tag-list">${tagList([p.kind,...p.tags])}</div>
     <dl class="place-info">
+      ${bedtime||selected?`<dt>需求</dt><dd>${d.group.people} 人 · ${d.group.summary}（待確認）</dd>`:''}
       <dt>地址</dt><dd>${esc(p.area+p.street)}</dd>
       ${phone?`<dt>電話</dt><dd><a href="tel:${phone}">${esc(p.phone)}</a></dd>`:''}
       <dt>登記</dt><dd>${esc(p.license)}</dd>

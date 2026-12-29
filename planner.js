@@ -1,4 +1,5 @@
 import {defaultDays,maxVisits,mealLabels,removeMeal,shiftDate,validLength} from './calendar.js'
+import {packParty,roomFor,roomTypes,unpackParty,validParty} from './party.js'
 import {clockKeys,dayKeys,stopKeys,packTime,unpackTime,setTime,validClock,validTimes,timetable} from './timing.js'
 
 // Each day has intermediate visits, a destination and an optional bed for the night.
@@ -368,6 +369,7 @@ export function describeDay(trip,i){
   const km=Math.round(legs.reduce((s,x)=>s+x.km,0))
   const date=trip.date?new Date(shiftDate(trip.date,i)+'T12:00:00'):null
   const d={from,to,base,stay,mode,stops,legs,km,date,meals:meals??{},last:i===trip.days.length-1,photo:regionalPhoto(stops),color:dayColor(i),i}
+  d.group=roomFor(trip,trip.days[i])
   d.schedule=timetable(d,trip,get)
   d.min=d.schedule.moving
   return d
@@ -381,11 +383,12 @@ export function valid(t){
   const validMeals=d=>d.meals===undefined||!!(d.meals&&typeof d.meals==='object'&&!Array.isArray(d.meals)&&
     Object.entries(d.meals).every(([id,slot])=>get(id)?.food&&d.via.includes(id)&&Number.isInteger(slot)&&slot>0&&slot<mealLabels.length))
   return t!=null && hasCity(t.start) && (t.end===-1||hasCity(t.end)) && [1,-1].includes(t.dir) &&
-    Array.isArray(t.days)&&validLength(t.days.length)&&validClock(t.clock)&&
+    Array.isArray(t.days)&&validLength(t.days.length)&&validClock(t.clock)&&validParty(t)&&
     (t.date===''||!!shiftDate(t.date,t.days.length-1))&&
     typeof t.mode==='string' && Object.hasOwn(modes,t.mode) && t.from===cityPoint(t.start,t.mode==='rail') &&
     t.days.every((d,i)=>d && typeof d.mode==='string' && Object.hasOwn(modes,d.mode) &&
       (d.stay===undefined||(i<t.days.length-1&&get(d.stay)?.hostel)) &&
+      (d.room===undefined||(i<t.days.length-1&&roomTypes.has(d.room))) &&
       place(d.to)&&!get(d.to).food && Array.isArray(d.via)&& d.via.length<=maxVisits && d.via.every(place)&&validMeals(d)&&validTimes(d,get)) &&
     t.days.at(-1).to===cityPoint(t.end<0?t.start:t.end,t.mode==='rail')
 }
@@ -393,11 +396,11 @@ export function valid(t){
 // keep the old format, including IDs containing Chinese characters.
 export function encode(t){
   const visit=d=>[
-    packTime(d.mode,d.clock,dayKeys),
+    packParty(packTime(d.mode,d.clock,dayKeys),{room:d.room}),
     packTime(d.stay?d.to+'~'+d.stay:d.to,d.times?.[d.to],stopKeys),
     ...d.via.map(id=>packTime(d.meals?.[id]?id+':'+d.meals[id]:id,d.times?.[id],stopKeys))
   ].join(',')
-  const record=[t.start,t.end,t.dir,packTime(t.mode,t.clock,clockKeys),t.date,t.from,...t.days.map(visit)].join('|')
+  const record=[t.start,t.end,t.dir,packParty(packTime(t.mode,t.clock,clockKeys),t),t.date,t.from,...t.days.map(visit)].join('|')
   const bytes=new TextEncoder().encode(record)
   let binary=''
   for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192))
@@ -427,13 +430,15 @@ export function decode(code){
     const record=new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(bin,c=>c.charCodeAt(0)))
     const [a,b,c,transport,date,from,...visits]=record.split('|')
     if(!a||!b||!c||!validLength(visits.length))return null
-    const [mode,clock]=unpackTime(transport,clockKeys)
+    const [vehicle,party]=unpackParty(transport)
+    const [mode,clock]=unpackTime(vehicle,clockKeys)
     const days=visits.map(v=>{
       const [way,arrival,...stops]=v.split(',')
-      const [mode,clock]=unpackTime(way,dayKeys)
+      const [ride,night]=unpackParty(way,true)
+      const [mode,clock]=unpackTime(ride,dayKeys)
       const [destination,time]=unpackTime(arrival,stopKeys)
       const [to]=destination.split('~',1)
-      const d={mode,to,via:[]}
+      const d={mode,to,via:[],...night}
       if(clock)d.clock=clock
       if(time)setTime(d,to,time)
       if(destination.includes('~'))d.stay=destination.slice(to.length+1)
@@ -450,7 +455,7 @@ export function decode(code){
       }
       return d
     })
-    return restore({start:+a,end:+b,dir:+c,mode,date,from,days,...(clock?{clock}:{})})
+    return restore({start:+a,end:+b,dir:+c,mode,date,from,days,...party,...(clock?{clock}:{})})
   }catch{return null}
 }
 export function navigation(ids,mode){

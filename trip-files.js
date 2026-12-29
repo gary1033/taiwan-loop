@@ -13,7 +13,7 @@ export function fileStem(trip){
 export function tripLabel(t){
   const mode=t.days.every(d=>d.mode===t.mode)?modes[t.mode].label:'混搭'
   const route=t.end<0||t.start===t.end?get(t.from).city+'出發環島':get(t.from).city+'到'+get(t.days.at(-1).to).city
-  return route+' · '+durationText(t.days.length)+' · '+mode
+  return route+' · '+durationText(t.days.length)+' · '+mode+' · '+(t.people??1)+' 人'
 }
 export function tripInfo(t){
   const meals=t.days.flatMap(d=>d.via).filter(id=>get(id).food).length

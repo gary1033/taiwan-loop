@@ -7,13 +7,14 @@ export function customized(trip){
   const base=plan({start,end,mode,dir,date},trip.days.length)
   return base.days.some((d,i)=>{
     const current=trip.days[i]
-    return current.stay||current.times||current.clock||d.to!==current.to||d.mode!==current.mode||current.via.join(',')!==d.via.join(',')
+    return current.stay||current.room!==undefined||current.times||current.clock||d.to!==current.to||d.mode!==current.mode||current.via.join(',')!==d.via.join(',')
   })
 }
 
-function part(day,via,to,stay){
+function part(day,via,to,stay,room){
   const value={mode:day.mode,via,to}
   if(stay)value.stay=stay
+  if(room!==undefined)value.room=room
   const assigned=via.filter(id=>day.meals?.[id]).map(id=>[id,day.meals[id]])
   if(assigned.length)value.meals=Object.fromEntries(assigned)
   if(day.clock)value.clock={...day.clock}
@@ -50,7 +51,7 @@ function divide(trip){
   if(!choice)return false
   const {i,j}=choice,day=trip.days[i]
   trip.days.splice(i,1,part(day,day.via.slice(0,j),day.via[j]),
-    part(day,day.via.slice(j+1),day.to,day.stay))
+    part(day,day.via.slice(j+1),day.to,day.stay,day.room))
   return true
 }
 
@@ -71,7 +72,7 @@ function combine(trip){
     if(a.clock?.start!==undefined)clock.start=a.clock.start
     if(b.clock?.end!==undefined)clock.end=b.clock.end
     const merged=part({...a,meals:{...a.meals,...b.meals},times:{...a.times,...b.times},
-      clock:Object.keys(clock).length?clock:undefined},via,b.to,b.stay)
+        clock:Object.keys(clock).length?clock:undefined},via,b.to,b.stay,b.room)
     choice={i,merged}
     best=score
   }

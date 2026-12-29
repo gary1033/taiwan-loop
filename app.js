@@ -7,8 +7,11 @@ import {buildIndex,search,browse,insertion,counties} from './discover.js'
 import {pageSize,explorerPanel,summary,resultList,pointInfo,guideDetail,facilityForm} from './explorer.js'
 import {esc,icon,btn,link,dateText,routeTitle,dayBadge,metric,trim} from './ui.js'
 import {nightKey,nightPanel,totals} from './nights.js'
+import {quoteTotal,rooms} from './party.js'
+import {editParty} from './party-ui.js'
 import {foodFive,foodWeek} from './sample.js'
 import {openFiles} from './files-ui.js'
+import {createCloud} from './cloud-ui.js'
 import {onDate,setTime,timeText} from './timing.js'
 import {editTimes,timingLink,dayCaption,dayClock,stopClock,candidateClock,plannedClock,levelText} from './timing-ui.js'
 
@@ -28,7 +31,7 @@ const safeRead=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))??fa
 const safeWrite=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
 const copyTrip=t=>JSON.parse(JSON.stringify(t))
 let trip,days,atlas,active=-1,editing=false,undo=null,toastTimeout,shared=false,saveFailed=false
-let directory,view=null
+let directory,view=null,cloud
 const favoriteKey='taiwan-loop.favorites.1'
 const favorites=new Set([safeRead(favoriteKey,[])].flat().filter(id=>typeof id==='string'))
 const checks=['確認沿途天氣與海岸風浪','查看蘇花、南迴路況或台鐵班次','確認住宿及入住時間','確認車況、票券和轉乘時間','帶齊證件、健保卡及常用藥','準備飲水、防曬、雨具與行動電源','把行程連結傳給同行旅伴']
@@ -59,7 +62,7 @@ function commit(t,msg,redraw=true){
   trip=t
   if(shared)history.replaceState(null,'','#trip='+encode(trip))
   else if(location.hash)history.replaceState(null,'',location.pathname+location.search)
-  const ok=shared||safeWrite(key,trip)
+  const ok=shared||(cloud?.active?cloud.edit(trip):safeWrite(key,trip))
   saveFailed=!ok
   render(redraw)
   if(!ok)notify('瀏覽器未能儲存，請用「儲存 / PDF」下載備份。')
@@ -79,6 +82,7 @@ function overview(){
   const direction=trip.dir===1?'順時針':'逆時針'
   const title=round?'台灣環島地圖':'台灣旅行地圖'
   const nights=days.length-1
+  const party=rooms(trip.people,trip.room)
   const period=rangeText(trip.date,days.length)
   panel.innerHTML=`<section class="hero">
     <h1>${title}</h1>
@@ -88,6 +92,10 @@ function overview(){
     ${chip('settings-start','map-pin',cityNames[trip.start]+'出發')}
     ${chip('settings-dir',trip.dir===1?'rotate-cw':'rotate-ccw',direction)}
     ${chip('settings-mode',modeName()==='混搭'?'route':modes[trip.mode].icon,modeName())}
+  </div>
+  <div class="trip-tools">
+    <button data-action="party" class="party-button" aria-label="設定同行人數與住宿房型，現在 ${party.people} 人">${icon('users-round',18)}${party.people} 人同行${nights?`<span>· ${party.count} ${party.unit}</span>`:''}${icon('chevron-down',14)}</button>
+    <button data-action="cloud" class="sync-button">${icon('cloud',18)}<span data-cloud-label>雲端共編</span></button>
   </div>
   <div class="panel-title">
     <div class="date-title">${trip.date?'':'<h2>每日行程</h2>'}<button data-action="settings-date" class="date-shortcut">${icon('calendar-days',15)}${period}</button></div>
@@ -148,7 +156,7 @@ function detail(){
         ${stopClock(d,j)}
         ${p.food?`<div class="planned-food">${mealField(id,d.meals[id],true)}<span>${p.dishes.map(esc).join('、')}</span></div>${restNote(p,onDate(d.date,d.schedule.rows[j].begin))}`:''}
         ${!editing&&p.note?'<p>'+esc(p.note)+'</p>':''}
-        ${p.hostel?`<p>${esc(p.area+p.street)}</p>`:''}
+        ${p.hostel?`<p>${esc(p.area+p.street)}</p>${end?`<button class="stay-demand" data-action="nights">${d.group.people} 人 · ${d.group.summary}　分房</button>`:''}`:''}
         ${tools}
         <div class="stop-actions">
           ${!editing?`<button data-action="nearby" data-id="${esc(id)}">${icon('compass',15)}附近景點</button>`:''}
@@ -215,6 +223,8 @@ function render(refit=true){
     const note=examples.get(location.hash)?.label??'這是分享副本，修改只會更新網址。可用「儲存 / PDF」另存版本。'
     panel.insertAdjacentHTML('afterbegin',`<div class="shared-note">${note}<div><button data-action="save-copy">存為我的行程</button><button data-action="original">回我的行程</button></div></div>`)
   }
+  if(cloud?.active)panel.insertAdjacentHTML('afterbegin',`<button id="cloud-bar" data-action="cloud">${icon('cloud',17)}<b></b><span></span></button>`)
+  cloud?.publish()
   panel.scrollTop=scroll
 }
 function select(i,edit=false){
@@ -514,9 +524,22 @@ function movePoint(index){
   }
 }
 function nightList(){
-  popup('住宿規劃 · '+(days.length-1)+' 晚',nightPanel(days,shared,safeRead),'night-modal')
-  if(shared)return
+  popup('住宿規劃 · '+(days.length-1)+' 晚',nightPanel(days,shared,safeRead,trip),'night-modal')
   const plan=$('night-plan')
+  plan.onchange=e=>{
+    const i=e.target.dataset.nightRoom
+    if(i==null)return
+    const top=modal.scrollTop
+    const t=copyTrip(trip)
+    if(e.target.value==='')delete t.days[i].room
+    else t.days[i].room=Number(e.target.value)
+    commit(t,'第 '+(+i+1)+' 晚已更新分房',false)
+    nightList()
+    modal.scrollTop=top
+    modal.querySelector('[data-night-room="'+i+'"]').focus({preventScroll:true})
+  }
+  if(shared)return
+  const money=n=>n.toLocaleString('zh-TW',{maximumFractionDigits:2})
   function update(event){
     const records=[]
     let invalid=false
@@ -532,9 +555,12 @@ function nightList(){
         continue
       }
       field.removeAttribute('aria-invalid')
-      const record={booked,cost}
-      records.push(record)
-      if(event&&row.contains(event.target)&&!safeWrite(nightKey(d),record)){
+      const basis=row.querySelector('.basis').value
+      const quote=quoteTotal(cost,basis,d.group)
+      row.querySelector('.night-quote').textContent=quote===null?'':'本晚 NT$ '+money(quote)+' · 每人約 NT$ '+money(quote/d.group.people)
+      const record={booked,cost,basis}
+      records.push({...record,group:d.group})
+      if(event&&event.target.closest('.booking-note')&&row.contains(event.target)&&!safeWrite(nightKey(d),record)){
         $('storage-status').textContent='瀏覽器限制本機儲存，金額與註記無法保存。'
       }
     }
@@ -543,7 +569,7 @@ function nightList(){
       return
     }
     const {count,cost,booked}=totals(records)
-    $('night-sum').innerHTML=`<span>已訂 ${booked} / ${days.length-1} 晚</span><b>${count?'已填 '+count+' 晚 · NT$ '+cost.toLocaleString('zh-TW'):'尚未填寫金額'}</b>`
+    $('night-sum').innerHTML=`<span>已訂 ${booked} / ${days.length-1} 晚</span><b>${count?'已填 '+count+' 晚 · NT$ '+money(cost):'尚未填寫金額'}</b>${count&&trip.people>1?`<strong>已填費用每人約 NT$ ${money(cost/trip.people)}</strong>`:''}`
   }
   plan.oninput=update
   update()
@@ -566,11 +592,12 @@ function checklist(){
 }
 function share(){
   const url=location.origin+location.pathname+'#trip='+encode(trip)
-  popup('分享行程',`<p>連結包含天數、日期、交通方式、景點、美食、各站時間和選好的住宿。收藏、行前清單、費用和訂房註記只存在這個瀏覽器。之後的修改不會同步。</p>
+  popup('分享行程',`<p>副本包含同行人數、分房、日期、交通、站點和時間。私人費用、訂房註記、收藏和清單會留在本機。分享副本後，變更不會同步。</p>
     <input id="share-url" aria-label="行程連結" readonly value="${esc(url)}">
     <button id="copy" class="primary wide-action">${icon('copy')}複製行程連結</button>
     ${navigator.share?'<button id="send" class="sub-action">分享給旅伴</button>':''}
     <button class="sub-action share-export" data-action="files">${icon('file-down')}下載 PDF 或儲存行程</button>
+    <button class="sub-action" data-action="cloud">${icon('users-round')}雲端同步與小組共編</button>
     <p class="note">任何取得連結的人都能讀取這份行程，請只傳給信任的人。</p>`)
   $('copy').onclick=async()=>{
     try{await navigator.clipboard.writeText(url)}
@@ -586,8 +613,10 @@ function contract(){
   if(document.body.classList.contains('expanded'))document.querySelector('[data-action="expand"]').click()
 }
 function openPersonal(value,message){
-  const old=shared?(restore(safeRead(key,null))?.trip??plan({...defaults})):trip
+  if(cloud?.dirty){notify('請先處理待同步的修改。');return false}
+  const old=shared||cloud?.active?(restore(safeRead(key,null))?.trip??plan({...defaults})):trip
   if(!safeWrite(key,value))return false
+  cloud?.detach()
   history.replaceState(null,'',location.pathname+location.search)
   trip=value
   shared=false
@@ -604,11 +633,21 @@ function handle(action,el){
   const {id,when}=el.dataset
   const i=when==null?active:+when
   switch(action){
+    case 'cloud':cloud.open();break
+    case 'party':{
+      const backToNights=modal.open&&!!$('night-plan')
+      editParty(trip,popup,t=>{
+        modal.close()
+        commit(t,'已更新同行人數與住宿需求',false)
+        if(backToNights)nightList()
+      })
+      break
+    }
     case 'original':location.hash='';break
     case 'files':{
       const saved=restore(safeRead(key,null))?.trip
       const stored=saveFailed?false:saved?encode(saved)===encode(trip):null
-      openFiles({trip,days,shared,stored,popup,modal,
+      openFiles({trip,days,shared,stored,popup,modal,cloud,
         load:t=>openPersonal(t,'已開啟行程，可復原上次修改')})
       break
     }
@@ -740,7 +779,21 @@ async function start(){
   directory=buildIndex()
   loadTrip()
   atlas=new Atlas(i=>select(i),showPoint,notify,chooseCity)
+  cloud=createCloud({
+    current:()=>trip,isShared:()=>shared,popup,modal,notify,read:safeRead,write:safeWrite,
+    apply:(value,first)=>{
+      const reset=first||value.days.length!==trip.days.length
+      trip=value
+      shared=false
+      saveFailed=false
+      undo=null
+      if(reset){contract();select(-1)}
+      else render(false)
+    },
+    restoreLocal:()=>{loadTrip();undo=null;contract();select(-1)}
+  })
   render()
+  cloud.init()
   function highlight(event){
     const id=event.target.closest('.candidate')?.dataset.result
     for(const pin of document.querySelectorAll('.index-pin'))pin.classList.toggle('highlight',pin.dataset.pin===id)
@@ -774,7 +827,14 @@ async function start(){
     const box=modal.getBoundingClientRect()
     if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)modal.close()
   })
-  window.addEventListener('hashchange',()=>{loadTrip();undo=null;modal.close();select(-1)})
+  window.addEventListener('hashchange',()=>{
+    cloud.detach(false)
+    loadTrip()
+    undo=null
+    modal.close()
+    select(-1)
+    cloud.init()
+  })
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape'&&!modal.open&&document.body.classList.contains('expanded'))document.querySelector('[data-action="expand"]').click()
   })

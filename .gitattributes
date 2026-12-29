@@ -8,3 +8,4 @@
 *.webp binary
 *.ttf binary
 vendor/pdf/*.js -diff linguist-vendored
+vendor/appwrite/sdk.js -diff linguist-vendored

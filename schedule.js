@@ -2,6 +2,8 @@ import {dateSpan,durationText,maxDays,shiftDate,validDate,validLength} from './c
 import {customized,reschedule} from './reschedule.js'
 import {get,plan,describe,modes} from './planner.js'
 import {esc,icon} from './ui.js'
+import {bindParty,partyFields} from './party-ui.js'
+import {setParty} from './party.js'
 
 export function calendarFields(trip){
   const n=trip.days.length
@@ -17,6 +19,7 @@ export function calendarFields(trip){
       <span id="nights-label"></span>
     </div>
     <div class="preset-days">${[1,3,5,7,10,14].map(n=>`<button type="button" data-length="${n}">${n} 天</button>`).join('')}</div>
+    ${partyFields(trip)}
     <div class="field-grid dates-grid">
       <label>出發日期<input type="date" name="date" placeholder="YYYY-MM-DD" min="0001-01-01" max="9999-12-31" value="${esc(trip.date)}"></label>
       <label>回程日期<input type="date" name="until" placeholder="YYYY-MM-DD" min="0001-01-01" max="9999-12-31" value="${shiftDate(trip.date,n-1)}"></label>
@@ -35,6 +38,7 @@ export function bindSchedule(form,trip,apply){
   const box=form.querySelector('.keep-custom'),keep=field('keep')
   const submit=form.querySelector('[type=submit]'),preview=form.querySelector('#preview'),note=form.querySelector('#planNote')
   const edited=customized(trip)
+  const readParty=bindParty(form)
   const nights=trip.days.filter(d=>d.stay).length
   let draft
   function update(source){
@@ -72,13 +76,16 @@ export function bindSchedule(form,trip,apply){
       note.textContent=message
       note.classList.add('warning')
     }
+    const group=readParty(n===1)
     if(!validLength(n))return error('旅行天數可填 1 到 '+maxDays+' 的整數。')
+    if(!group)return error('請確認同行人數。')
     if(date&&end.value&&end.value<date)return error('回程日期不能早於出發日期。')
     if((date||end.value)&&(!validDate(date)||shiftDate(date,n-1)!==end.value||!end.value))return error('請確認起訖日期，或清除日期後只設定天數。')
     const replan=routeChanged||((resized||modeChanged)&&!(preserve&&keep.checked))
     const value=replan?plan(cfg,n):resized||modeChanged?reschedule(trip,n,date,cfg.mode):{...trip,date}
     if(!value)return error('縮短後無法保留所有地點。請增加天數，或取消勾選，讓網站重新規劃。')
     value.end=cfg.end
+    setParty(value,group.people,group.room)
     if(replan){
       if(trip.clock)value.clock={...trip.clock}
       for(const [i,day] of value.days.entries()){
@@ -96,7 +103,8 @@ export function bindSchedule(form,trip,apply){
     else if(resized&&!replan){
       const removed=nights-route.filter(r=>r.stay).length
       notes.push('沿原順序拆分或合併行程。'+(removed?'將移除 '+removed+' 晚住宿。':'')+'請核對時間、住宿日期和每日交通方式。')
-    }else if(!replan&&!modeChanged)notes.push('只改日期會保留景點、美食和住宿。')
+    }else if(!replan&&!modeChanged)notes.push('調整日期或人數會保留已選地點和個別分房。')
+    if(n>1&&(group.people!==(trip.people??1)||group.room!==(trip.room??0)))notes.push('更改人數或房型後，請重新核對住宿費與訂房狀態。')
     if(!replan&&modeChanged)notes.push('保留自選地點，每天改搭'+modes[cfg.mode].label+'。請核對起訖地點和接駁。')
     if(!replan&&nights&&date!==trip.date)notes.push('費用與已訂註記依入住日分開，請核對新日期。')
     if(route.some(d=>d.min>480||(d.mode==='bike'&&d.km>100))){

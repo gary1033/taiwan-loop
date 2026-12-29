@@ -96,7 +96,7 @@ function stop(d,r){
   return {
     name:p.name,tag,kind,info:info.filter(Boolean).join('  /  '),area:p.area||p.city,
     arrival:timeText(r.arrival),leave:r.leave===r.arrival?'':timeText(r.leave),
-    stay:r.minutes?(p.food?'用餐 ':'停留 ')+period(r.minutes):'',leg:r.j?period(r.leg):'',
+    stay:r.j&&p.hostel?'需求 '+d.group.summary:r.minutes?(p.food?'用餐 ':'停留 ')+period(r.minutes):'',leg:r.j?period(r.leg):'',
     url:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.lat+','+p.lon),
     warn:r.late>0||weeklyRest(p,date)
   }
@@ -114,6 +114,7 @@ function bookDay(d,previous){
   if(!d.last&&!d.stay)notes.push('尚未選住宿')
   return {
     number:d.i+1,color:d.color,date:dateText(d.date),from:get(d.from).city,to:get(d.to).city,km:d.km,
+    need:d.last?'':d.group.summary,
     mode:modes[d.mode].label,start:timeText(s.start),finish:timeText(s.finish),end:timeText(s.end),
     pace:levelText(s),level:s.level,total:period(s.total),parts:parts.map(([label,n])=>label+' '+period(n)),
     note:notes.join('  /  '),stops:s.rows.map(r=>stop(d,r))
@@ -122,7 +123,7 @@ function bookDay(d,previous){
 export function bookData(trip,days,base){
   const code=encode(trip)
   return {
-    title:trip.end===-1||trip.start===trip.end?'台灣環島行程':'台灣旅行計畫',
+    title:trip.end===-1||trip.start===trip.end?'台灣環島行程':'台灣旅行計畫',people:trip.people??1,
     from:get(trip.from).city,to:get(days.at(-1).to).city,direction:trip.dir===1?'順時針':'逆時針',
     mode:days.every(d=>d.mode===trip.mode)?modes[trip.mode].label:'混合交通',
     date:trip.date?rangeText(trip.date,days.length):'未指定日期',

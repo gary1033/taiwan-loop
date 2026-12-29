@@ -1,0 +1,9 @@
+{
+  "name": "taiwan-loop-sync",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "node-appwrite": "33.1.0"
+  }
+}

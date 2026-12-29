@@ -99,7 +99,7 @@ function drawCover(page,model,map,t,bold){
   text('約 '+model.distance+' km',174,188,14,ink)
   line(53,218,273,218,'#bdd9d5',.9)
   const origin=model.from===model.to?model.from+'出發':route(model)
-  const path=origin+'   /   '+model.direction+'   /   '+model.mode
+  const path=origin+'   /   '+model.direction+'   /   '+model.mode+'   /   '+model.people+' 人'
   text(path,53,231,Math.min(13,252/t.width(path,1)))
   text(model.stops+' 個地點   ·   美食 '+model.foods+' 處   ·   住宿 '+model.stays+' 晚',53,256,12,muted)
   const action=model.direct?'線上開啟這份行程  ↗':'開啟網站匯入檔案  ↗'
@@ -226,7 +226,7 @@ function partition(days,t){
 function drawDay(page,part,t,bold){
   const {d,j,n,rows,note,firstY,extra}=part
   const {header,box,text,right,line,center,circle,pill,link}=t.pageTools(page)
-  const heading=[d.date,d.mode,'約 '+d.km+' km',n>1?'第 '+(j+1)+' / '+n+' 頁':''].filter(Boolean).join('  /  ')
+  const heading=[d.date,d.mode,'約 '+d.km+' km',d.need?'需 '+d.need:'',n>1?'第 '+(j+1)+' / '+n+' 頁':''].filter(Boolean).join('  /  ')
   header(heading)
   box(L,74,5,32,d.color)
   text('DAY '+number(d.number),L+14,78,20,green,bold)

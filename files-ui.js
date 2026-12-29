@@ -34,7 +34,7 @@ function versionRows(store){
     ${btn('version-manage','管理「'+item.name+'」','ellipsis','data-file="manage"')}</div>`).join('')
 }
 
-export function openFiles({trip,days,stored,shared,popup,modal,load}){
+export function openFiles({trip,days,stored,shared,popup,modal,load,cloud}){
   const store=localStore()
   const query=selector=>modal.querySelector(selector)
   const stem=fileStem(trip)
@@ -52,8 +52,8 @@ export function openFiles({trip,days,stored,shared,popup,modal,load}){
     popup(title,'<section id="trip-files">'+content+'</section>','files-modal')
   }
   function draw(msg=''){
-    const local=!store||stored===false
-    const state=shared?'這是分享副本，請另存版本或下載備份。':
+    const local=cloud.active?cloud.dirty:!store||stored===false
+    const state=cloud.active?'雲端 · '+esc(cloud.summary):shared?'這是分享副本，請另存版本或下載備份。':
       local?'目前尚未自動儲存，建議先下載備份。':stored?'已自動儲存在這個瀏覽器':'目前是預設行程，編輯後會自動儲存。'
     const label=tripLabel(trip)
     show('儲存與匯出',`<div class="current-file">
@@ -61,6 +61,7 @@ export function openFiles({trip,days,stored,shared,popup,modal,load}){
         <div><strong>${esc(label)}</strong><span>${esc(tripInfo(trip))}</span></div>
       </div>
       <p class="file-state${shared||local?' attention':''}">${icon(shared||local?'info':'circle-check',17)}${state}</p>
+      <button type="button" class="file-cloud" data-action="cloud">${icon('cloud',18)}雲端同步與小組共編</button>
       <div class="file-exports">
         <button type="button" id="download-pdf" class="primary" data-file="pdf">${icon('file-down',21)}下載行程 PDF</button>
         <div id="pdf-progress" role="status" aria-live="polite"></div>
@@ -119,10 +120,11 @@ export function openFiles({trip,days,stored,shared,popup,modal,load}){
     const note=result.missing?`<p class="problem">${result.missing} 個美食或住宿地點已不在清單內，會略過這些地點。</p>`:''
     show('開啟行程',`${back}<h3 class="file-title">${esc(name)}</h3>
       <div class="file-info"><b>${esc(tripLabel(t))}</b><p>${esc(tripInfo(t))}</p></div>${note}
-      <p>開啟後會取代目前的個人行程，可立即復原。已存版本、收藏和私人紀錄都會保留。</p>
+      <p>${cloud.active?'開啟後會切回本機，雲端行程不受影響。':''}開啟後會取代目前的個人行程，可立即復原。已存版本、收藏和私人紀錄都會保留。</p>
       ${statusLine}<button type="button" class="primary wide-action" id="load-version">${icon('folder-open')}開啟並繼續編輯</button>
       <button type="button" class="sub-action" data-file="back">取消，保留目前的行程</button>`)
     query('#load-version').onclick=()=>{
+      if(cloud.dirty){status('請先回雲端共編處理待同步的修改。',true);return}
       if(load(t))return
       status('無法寫入這個瀏覽器。可以先開啟網址副本，編輯後請下載備份。',true)
       const open=query('#load-version')
