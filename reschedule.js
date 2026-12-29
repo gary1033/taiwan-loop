@@ -1,12 +1,13 @@
 import {cityPoint,distance,get,plan,valid} from './planner.js'
 import {maxVisits,validLength} from './calendar.js'
+import {setTime} from './timing.js'
 
 export function customized(trip){
   const {start,end,mode,dir,date}=trip
   const base=plan({start,end,mode,dir,date},trip.days.length)
   return base.days.some((d,i)=>{
     const current=trip.days[i]
-    return current.stay||d.to!==current.to||d.mode!==current.mode||current.via.join(',')!==d.via.join(',')
+    return current.stay||current.times||current.clock||d.to!==current.to||d.mode!==current.mode||current.via.join(',')!==d.via.join(',')
   })
 }
 
@@ -15,6 +16,8 @@ function part(day,via,to,stay){
   if(stay)value.stay=stay
   const assigned=via.filter(id=>day.meals?.[id]).map(id=>[id,day.meals[id]])
   if(assigned.length)value.meals=Object.fromEntries(assigned)
+  if(day.clock)value.clock={...day.clock}
+  for(const id of [...via,to])if(day.times?.[id])setTime(value,id,day.times[id])
   return value
 }
 
@@ -63,7 +66,12 @@ function combine(trip){
     if(via.length>maxVisits||new Set(via).size!==via.length)continue
     const score=(a.stay?1e6:0)+(a.mode!==b.mode?1e4:0)+extent(start,a)+extent(a.to,b)
     if(score>=best)continue
-    const merged=part({...a,meals:{...a.meals,...b.meals}},via,b.to,b.stay)
+    // The first departure and the second finish target frame the merged day.
+    const clock={}
+    if(a.clock?.start!==undefined)clock.start=a.clock.start
+    if(b.clock?.end!==undefined)clock.end=b.clock.end
+    const merged=part({...a,meals:{...a.meals,...b.meals},times:{...a.times,...b.times},
+      clock:Object.keys(clock).length?clock:undefined},via,b.to,b.stay)
     choice={i,merged}
     best=score
   }
@@ -80,7 +88,9 @@ export function reschedule(original,count,date=original.date,mode=original.mode)
     trip.mode=mode
     for(const day of trip.days)day.mode=mode
     trip.from=cityPoint(trip.start,mode==='rail')
-    trip.days.at(-1).to=cityPoint(trip.end<0?trip.start:trip.end,mode==='rail')
+    const day=trip.days.at(-1),old=day.to
+    day.to=cityPoint(trip.end<0?trip.start:trip.end,mode==='rail')
+    if(old!==day.to&&!day.via.includes(old))setTime(day,old,null)
   }
   while(trip.days.length>count)if(!combine(trip))return null
   while(trip.days.length<count){

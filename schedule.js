@@ -18,8 +18,8 @@ export function calendarFields(trip){
     </div>
     <div class="preset-days">${[1,3,5,7,10,14].map(n=>`<button type="button" data-length="${n}">${n} 天</button>`).join('')}</div>
     <div class="field-grid dates-grid">
-      <label>出發日期<input type="date" name="date" min="0001-01-01" max="9999-12-31" value="${esc(trip.date)}"></label>
-      <label>回程日期<input type="date" name="until" min="0001-01-01" max="9999-12-31" value="${shiftDate(trip.date,n-1)}"></label>
+      <label>出發日期<input type="date" name="date" placeholder="YYYY-MM-DD" min="0001-01-01" max="9999-12-31" value="${esc(trip.date)}"></label>
+      <label>回程日期<input type="date" name="until" placeholder="YYYY-MM-DD" min="0001-01-01" max="9999-12-31" value="${shiftDate(trip.date,n-1)}"></label>
     </div>
     <div class="calendar-caption"><span id="date-hint">日期可留白，首尾兩天都算入行程。</span>
       <button type="button" id="clear-dates">清除日期</button></div>
@@ -79,6 +79,12 @@ export function bindSchedule(form,trip,apply){
     const value=replan?plan(cfg,n):resized||modeChanged?reschedule(trip,n,date,cfg.mode):{...trip,date}
     if(!value)return error('縮短後無法保留所有地點。請增加天數，或取消勾選，讓網站重新規劃。')
     value.end=cfg.end
+    if(replan){
+      if(trip.clock)value.clock={...trip.clock}
+      for(const [i,day] of value.days.entries()){
+        if(trip.days[i]?.clock)day.clock={...trip.days[i].clock}
+      }
+    }
     draft={value,replan,resized}
     const route=describe(value)
     const names=[get(value.from).city,...route.map(d=>get(d.to).city)]
@@ -86,10 +92,10 @@ export function bindSchedule(form,trip,apply){
     preview.hidden=false
     preview.textContent=durationText(n)+' · '+path
     const notes=[]
-    if(replan&&edited)notes.push('重新規劃會取代自選景點、美食和住宿，可復原上一步。')
+    if(replan&&edited)notes.push('重新規劃會取代自選景點、美食、各站時間和住宿，可復原上一步。')
     else if(resized&&!replan){
       const removed=nights-route.filter(r=>r.stay).length
-      notes.push('沿原順序拆分或合併行程。'+(removed?'將移除 '+removed+' 晚住宿。':'')+'請核對住宿日期和每日交通方式。')
+      notes.push('沿原順序拆分或合併行程。'+(removed?'將移除 '+removed+' 晚住宿。':'')+'請核對時間、住宿日期和每日交通方式。')
     }else if(!replan&&!modeChanged)notes.push('只改日期會保留景點、美食和住宿。')
     if(!replan&&modeChanged)notes.push('保留自選地點，每天改搭'+modes[cfg.mode].label+'。請核對起訖地點和接駁。')
     if(!replan&&nights&&date!==trip.date)notes.push('費用與已訂註記依入住日分開，請核對新日期。')
@@ -99,7 +105,10 @@ export function bindSchedule(form,trip,apply){
     if(!notes.length)notes.push('按距離分配每天的抵達點，之後可再選景點和美食。')
     note.textContent=notes.join('')
     note.classList.toggle('warning',(replan&&edited)||route.some(d=>d.min>480))
-    submit.textContent=replan?'重新規劃 '+n+' 天'+(edited?'，取代自選內容':''):resized?'調整為 '+n+' 天':'套用設定'
+    // Replacing the submit button's text while a field blurs cancels the
+    // pending click on WebKit, even when the text has not changed.
+    const label=replan?'重新規劃 '+n+' 天'+(edited?'，取代自選內容':''):resized?'調整為 '+n+' 天':'套用設定'
+    if(submit.textContent!==label)submit.textContent=label
     submit.disabled=false
   }
   form.oninput=e=>update(e.target)

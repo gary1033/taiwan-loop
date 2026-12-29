@@ -1,0 +1,406 @@
+/* Legible itinerary and trip overview */
+:root{--copy:16px;--secondary:15px;--small:14px;--muted:#4d6776;--meal:#95451e}
+body{font-size:var(--copy)}
+@media(min-width:1151px){
+  :root{--panel:clamp(430px,32vw,496px)}
+}
+@media(min-width:851px) and (max-width:1150px){
+  :root{--panel:390px}
+}
+h2{font-size:21px}
+#panel .panel-title h2{font-size:20px}
+#panel .choices button,#panel .day-facts button{font-size:var(--copy);min-height:41px}
+#panel .edit-link,.detail .back{font-size:var(--copy);gap:5px}
+#panel .date-shortcut,#panel .date-shortcut:only-child{font-size:var(--secondary)}
+.day-row .day-badge,.section-title .day-badge,.day-badge{font-size:13px;letter-spacing:0}
+#panel .day-row{height:auto;min-height:100px;gap:12px;padding:12px 0}
+.day-row .day-copy{flex:1}
+#panel .day-name{gap:8px;flex-wrap:wrap;row-gap:2px}
+#panel .day-row .day-name strong{font-size:20px;line-height:1.3}
+#panel .day-row .day-stats{margin-top:4px;font-size:var(--small);color:#486271;line-height:1.5;gap:5px;flex-wrap:wrap;row-gap:1px;white-space:normal}
+#panel .day-stats i{margin:0 1px}
+#panel .day-stats span{gap:4px}
+#panel .stay-name,#panel .day-meals{font-size:var(--small);margin-top:5px;line-height:1.4}
+#panel .day-meals em{font-size:13px}
+#panel .example-link,#panel .shared-note,.shared-note button,#panel .mode-note,.editing-hint{font-size:var(--secondary)}
+#panel .shared-note{line-height:1.5}
+#panel .day-row>.icon{width:17px}
+#panel .overview-buttons button{font-size:var(--secondary);min-height:43px}
+.day-hours,.timing-link,.clock-link,.clock-link>span,.end-goal,.clock-warnings,.budget-parts,.budget-parts span,.leg-time,.stop-clock,.meeting-time,.candidate-clock{display:flex;align-items:center}
+.clock-span,.eta,.leave-time,.meal-target,.clock-estimate,.clock-input,#clock-live,.end-goal{font-variant-numeric:tabular-nums}
+.day-hours,.clock-link>span{margin-top:5px;gap:10px;flex-wrap:wrap;row-gap:3px}
+.clock-span{color:#183a49;font:700 17px/1.35 "Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.clock-span span{color:#6a828d;font-weight:500}
+.pace,.time-wait,.time-late{font-size:13px;line-height:1.6;display:inline-block;font-weight:650;padding:0 7px;border-radius:6px}
+.ok{--tone:#096653;--wash:#e5f5ef}
+.tight,.time-wait{--tone:#8f4e0b;--wash:#fff1d8}
+.over,.time-late{--tone:#a53729;--wash:#ffebe6}
+.pace,.time-wait,.time-late,.clock-warnings,.candidate-clock,#clock-live{color:var(--tone);background:var(--wash)}
+.timing-link{justify-content:space-between;margin:7px 20px 2px;padding:0 12px;gap:6px;background:#f0f7f6;border-radius:10px}
+.timing-link button{gap:6px;min-height:43px;color:var(--green-dark);font-size:16px;font-weight:700}
+.timing-link button:hover{text-decoration:underline;text-underline-offset:3px}
+.timing-link>span{color:#44615d;font-size:var(--small)}
+.timing-link .look-issues{color:var(--tone);font-size:var(--secondary)}
+.timing-link:has(.over){background:#fff1ec}
+.timing-link:has(.tight){background:#fff6e6}
+
+/* The day timeline */
+.detail-head button{min-height:36px}
+.day-heading{margin-top:16px;gap:9px;flex-wrap:wrap;row-gap:4px}
+.day-heading h2{font-size:22px}
+.day-heading small{font-size:var(--secondary)}
+.day-facts{font-size:16px;margin-top:12px;gap:8px 16px}
+.day-clock{border-radius:14px;padding:11px 14px 12px;background:#f2f7f7;margin-top:13px}
+.clock-link{width:100%;gap:6px;justify-content:space-between;text-align:left;min-height:34px;flex-wrap:wrap}
+.clock-link>span{margin-top:0}
+.clock-link strong{font-size:16px;display:flex;gap:5px;align-items:center;color:var(--green)}
+.clock-link:hover strong{text-decoration:underline;text-underline-offset:4px}
+.clock-link .clock-span{font-size:21px}
+.budget-bar{display:flex;height:8px;border-radius:9px;overflow:hidden;background:#dfe9e9;margin:10px 0}
+.budget-bar i{flex-shrink:0}
+.budget-bar i+i{border-left:2px solid white}
+.budget-parts{gap:3px 14px;flex-wrap:wrap;margin:5px 0 7px;color:#405867}
+.budget-parts span{font-size:var(--small);gap:5px;font-weight:550;line-height:1.55}
+.budget-parts i{width:9px;height:9px;border-radius:50%}
+.drive{background:#477ab7}
+.visit{background:#18947e}
+.dine{background:#d17732}
+.wait{background:#896cb4}
+.end-goal{justify-content:space-between;gap:3px 12px;flex-wrap:wrap;font-size:var(--small);font-weight:550;color:#486360;line-height:1.45}
+.end-goal span{font-weight:700;color:var(--ink)}
+.clock-warnings,.candidate-clock{align-items:start;gap:8px;padding:10px 12px;border-radius:10px;margin-top:8px;line-height:1.5}
+.clock-warnings .icon,.candidate-clock .icon{margin-top:3px;flex-shrink:0}
+.clock-warnings p{color:inherit;font-size:var(--secondary);line-height:1.5}
+.clock-warnings p+p{margin-top:4px}
+.candidate-clock{margin:12px 0}
+.candidate-clock span{display:block;color:#425968;font-size:var(--small);margin-top:2px}
+.timeline{padding-top:0;margin:14px 0 8px}
+.timeline li{padding:4px 0 8px;gap:11px;position:relative}
+.timeline li+li{padding-top:44px}
+.timeline li:not(:last-child):before{bottom:-58px;top:66px;left:14px}
+.timeline li:first-child:before{top:21px}
+.timeline li>b{font-size:15px;line-height:30px;width:30px}
+.timeline li>div{min-width:0}
+.timeline .spot{font-size:19px;line-height:1.42;min-height:30px}
+.timeline .spot strong{min-width:0;overflow-wrap:anywhere}
+.timeline .spot small{font-size:13px;flex-shrink:0}
+.timeline p{font-size:var(--secondary);line-height:1.6;color:#506775}
+.timeline .stop-actions{gap:3px 14px;margin-top:2px}
+.timeline .stop-actions button,.timeline .row-tools .move{font-size:var(--secondary);min-height:37px}
+.timeline .row-tools button{min-width:37px;min-height:37px}
+.timeline .planned-food{font-size:var(--secondary)}
+.timeline .planned-food .meal-field select{font-size:16px;min-height:37px}
+.stop-clock{gap:3px 10px;flex-wrap:wrap;margin:4px 0 0}
+.eta{color:#254b59;font-size:var(--small);white-space:nowrap}
+.eta b{font:700 18px/1.4 "Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.leave-time{font-size:var(--small);font-weight:550;color:#4b6470;white-space:nowrap}
+.leg-time{position:absolute;top:5px;left:41px;font-size:var(--small);line-height:1.6;color:#516c7b;font-weight:550;gap:6px}
+.leg-time:after{content:"";width:42px;background:#dce7ea;height:1px;margin-left:3px}
+.dwell{padding:5px 9px;border-radius:9px;gap:6px;font-size:var(--secondary);min-height:35px;white-space:nowrap;color:#016a5d;background:#e9f5f3}
+.timeline li:has(.planned-food) .dwell{color:#95451e;background:#fff1e6}
+.dwell:hover{box-shadow:inset 0 0 0 1px currentColor}
+.meeting-time{font-size:var(--small);color:var(--meal);line-height:1.5;margin-top:4px;gap:4px 8px;flex-wrap:wrap}
+.time-late,.time-wait{font-size:var(--small)}
+
+
+/* Time editor. Header, active estimate and actions stay in view while editing. */
+dialog.clock-modal[open]{--edge:24px;display:flex;flex-direction:column;padding:0;overflow:hidden;width:min(530px,calc(100vw - 28px));max-height:min(920px,94dvh);height:min(850px,94dvh)}
+.clock-modal .modal-head{margin:0;padding:18px var(--edge) 11px;flex-shrink:0}
+#clock-form{display:flex;flex-direction:column;min-height:0;flex:1}
+.clock-switch,.clock-footer,#clock-live,.clock-duration,.clock-place,.clock-estimate,.default-lengths>div,.minutes-control,.next-morning,.meal-time-inputs,.next-meal,.clock-apply,.clock-list button>span{display:flex;align-items:center}
+.clock-switch{gap:10px;margin:0 var(--edge) 12px}
+.clock-switch .round{width:38px;height:40px;flex-shrink:0;border-radius:11px;color:#09695f;background:var(--soft)}
+.clock-switch button:disabled{opacity:.32}
+#clock-scope{font-size:16px;margin:0;font-weight:650;min-width:0;min-height:42px}
+#clock-live{flex-shrink:0;justify-content:space-between;gap:3px 10px;flex-wrap:wrap;font-size:16px;padding:11px var(--edge);font-weight:600;line-height:1.45}
+#clock-live strong{font-size:18px}
+#clock-live span{white-space:nowrap}
+.clock-scroll{flex:1;overflow-y:auto;overscroll-behavior:contain;scroll-padding:10px;scrollbar-width:thin;scrollbar-color:#c4d9d8 transparent;padding:16px var(--edge) 12px}
+.clock-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.clock-fields label,.clock-duration>span,.default-lengths>div>span,.meal-time-inputs label{font-size:16px;line-height:1.5;font-weight:600}
+.clock-modal input[type=time]{font:600 18px/1.4 "Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;min-width:0;min-height:45px;margin-top:6px;color:#123a4b;padding:5px 9px;cursor:pointer}
+.clock-modal input[type=time]::-webkit-calendar-picker-indicator{opacity:.67;padding:0;cursor:pointer}
+.next-morning,.meal-time-inputs .next-meal{gap:6px;min-height:31px;cursor:pointer;color:#486473;font-size:var(--small)}
+.next-morning{justify-content:flex-end;margin:4px 0 6px 0}
+.clock-modal input[type=checkbox]{width:18px;height:18px;accent-color:var(--green);margin:0;cursor:pointer}
+.default-lengths{border-top:1px solid var(--line)}
+.default-lengths>div,.clock-duration{justify-content:space-between;gap:7px}
+.default-lengths>div{padding:10px 0;border-bottom:1px solid var(--line)}
+.minutes-control{border:1px solid #cadae0;border-radius:11px;background:#fff;padding:2px;color:#445e6d;gap:2px;font-size:15px;font-weight:550;flex-shrink:0}
+.minutes-control:focus-within{outline:2px solid #168dba;outline-offset:1px}
+.minutes-control:has(input:invalid){border-color:#c95135}
+.minutes-control input[type=number]{font:700 18px/1.2 "Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;appearance:textfield;text-align:center;width:52px;padding:2px 0;margin:0;border:0;min-height:36px;outline:none}
+.minutes-control input::-webkit-inner-spin-button,.minutes-control input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.minutes-control button{background:#f1f7f6;color:var(--green);border-radius:8px;width:38px;height:37px}
+.minutes-control button:hover,.clock-switch button:hover{background:#d6efea}
+.minutes-control button:last-child{margin-left:6px}
+.clock-help{font-size:var(--secondary);color:#516a74;line-height:1.58;margin-top:10px}
+.clock-scroll h3{font-size:18px;line-height:1.45;margin:20px 0 4px}
+.clock-scroll h3+.clock-help{margin-top:4px}
+.clock-apply{gap:5px 14px;flex-wrap:wrap}
+.clock-apply button,.meal-time-inputs button{font-size:var(--secondary);color:var(--green);font-weight:650;min-height:36px;text-decoration:underline;text-underline-offset:3px}
+.clock-list button{display:grid;width:100%;grid-template-columns:1fr 20px;gap:6px 8px;text-align:left;border-bottom:1px solid var(--line);padding:12px 6px}
+.clock-list button:hover{background:#f7faf9}
+.clock-list button>span{gap:6px;flex-wrap:wrap;border:0}
+.clock-list .clock-day{color:#395360;font-size:var(--secondary)}
+.clock-list .clock-day strong{color:#104c49;margin-right:5px}
+.clock-list button>.icon{grid-area:1/2/3/3;color:#6f8b91}
+.clock-list .pace{margin-left:5px}
+.clock-row{padding:15px 0;border-bottom:1px solid var(--line);scroll-margin:10px}
+.clock-place{gap:10px;font-size:18px;line-height:1.5;overflow-wrap:anywhere}
+.clock-place>span{min-width:26px;text-align:center;font:700 14px/26px "Segoe UI",sans-serif;border-radius:50%;background:var(--accent);color:white}
+.food-row .clock-place>span{background:#b55824}
+.clock-estimate{font-size:var(--secondary);margin-top:6px;line-height:1.5;color:#456474;gap:3px 14px;flex-wrap:wrap}
+.clock-estimate b{font:700 17px/1.4 "Segoe UI",sans-serif;color:var(--ink)}
+.clock-estimate>span:last-child:not(:first-child){color:#526e7c}
+.clock-duration{margin-top:10px}
+.meal-time-inputs{background:#fff6ef;padding:8px 11px;border-radius:11px;column-gap:11px;margin-top:9px;flex-wrap:wrap}
+.meal-time-inputs>label:first-child{display:flex;align-items:center;gap:9px;color:#8b421d}
+.meal-time-inputs input[type=time]{width:145px;margin:0;font-size:16px;min-height:39px;border-color:#e9d5bf}
+.clock-disclaimer{font-size:var(--small);padding:14px 0 5px}
+.clock-footer{padding:13px var(--edge) 16px;justify-content:space-between;gap:12px;background:white;border-top:1px solid var(--line)}
+.clock-footer button{font-size:16px;min-height:45px}
+.clock-footer .primary{flex:0 1 55%}
+#reset-clock{color:#45636e;padding:0 5px}
+#reset-clock:hover{text-decoration:underline;text-underline-offset:4px}
+
+
+/* Supporting screens use the same reading sizes as the itinerary. */
+.site-header .sections button{font-size:16px}
+.street-toggle,.day-switch button{font-size:15px}
+.section-title{gap:7px}
+#panel .section-title h2{font-size:19px;flex-wrap:wrap}
+.section-title>div+div{flex:none}
+.filters select,.filters .service-filter,.find-row .save-filter,.anchor-scroll button,.dish-picker button,.place-add,.result-summary{font-size:var(--secondary)}
+.filters select,.filters .service-filter{min-height:41px}
+.anchor-scroll button,.dish-picker button{min-height:36px}
+#panel .candidate-name{font-size:18px;line-height:1.5}
+#panel .candidate-desc,#panel .candidate-desc>span,.spot-content .tag-list span,.spot-content .insert-hint,.hostel-en,.night-head span,#storage-status,.guide-foot p{font-size:var(--small)}
+#panel .candidate-desc .dish-name,.food-feature,.place-info,.spot-content .source-link,.bookmark-link,.place-modal .point-area,.food-content .meal-field,.food-content .meal-field select,.night-name,.night-head,.night-summary{font-size:var(--copy)}
+#panel .candidate-desc{color:#425f70}
+.tag-list span,.night-summary span,.other-day p,.calendar-caption,.preset-days button,.night-summary button,.booking-note label,.rest-day,.candidate-desc .rest-day{font-size:var(--small)}
+#guide-detail,#hint,.note,.schedule-modal .note,.schedule-modal #hint,.schedule-modal .preview,.schedule-modal label,.schedule-modal legend,.schedule-modal .mode-options label,#menu-detail,#panel .pager button,.night-modal .note,.credits p{font-size:var(--secondary)}
+#menu-detail>a,#guide-detail p,.spot-content p{font-size:16px}
+.schedule-modal .field-grid input[type=date]{font-size:16px}
+#panel .spot .icon{flex-shrink:0}
+.site-header .map-fold{display:none}
+.day-jump{overflow:hidden}
+.day-jump #jump-day{min-width:0;max-width:100%}
+@media(min-width:851px) and (max-width:1110px){
+  .site-header .sections button{font-size:15px}
+  .site-header nav:not(.sections){gap:11px}
+  .day-switch button{font-size:14px;padding-inline:8px;gap:5px}
+  #panel .day-row{gap:9px}
+  #panel .day-row .day-name strong{font-size:18px}
+  .clock-link .clock-span{font-size:18px}
+  .timeline .stop-actions{gap:2px 10px}
+}
+@media(min-width:851px) and (max-width:965px){
+  .site-header .sections button .icon,.site-header .wide{display:none}
+  .day-switch button{padding-inline:6px;gap:4px}
+  .day-switch i{width:8px;height:8px}
+}
+@media(max-width:850px){
+  .site-header .sections button{font-size:15px;gap:4px}
+  .site-header nav:not(.sections){gap:12px}
+  .site-header nav:not(.sections) button{font-size:15px;white-space:nowrap}
+  .site-header .map-fold{display:flex;color:var(--green-dark);gap:3px}
+  .map-fold[aria-pressed=true]{color:var(--green);font-weight:700}
+  body.folded #panel{top:56px}
+  body.folded .atlas{background:#e3f0f2}
+  body.folded .atlas>:not(.day-switch){visibility:hidden;pointer-events:none}
+  body.folded .day-switch{top:6px;bottom:auto}
+  .day-switch button{font-size:14px;min-height:34px;padding-inline:8px;gap:4px}
+  .day-switch.many-days .day-rail button{padding-inline:0}
+  .timing-link{margin-inline:17px}
+  .clock-link .clock-span{font-size:19px}
+  .day-heading h2{font-size:21px}
+  #panel .day-row{gap:10px;min-height:96px;padding:11px 0}
+  #panel .day-row .day-name strong{font-size:19px}
+  #panel .day-stats .icon{display:none}
+  .day-row .day-hours{gap:7px}
+  .detail-head{top:-6px}
+  .day-facts{gap:6px 12px}
+  .timeline li{gap:9px}
+  .timeline .stop-actions{gap:2px 12px}
+  .timeline .spot{font-size:18px}
+  .leg-time{left:39px}
+  .stop-clock{gap:4px 8px}
+  .timeline li>.round{width:25px}
+  .dish-picker button,.anchor-scroll button{font-size:14px}
+  .place-add{min-height:41px}
+  #panel .section-title h2{font-size:18px}
+  .discovering .spot-label{font-size:13px;max-width:124px}
+  .spot-label{font-size:13px}
+  .street-toggle{font-size:14px}
+  .schedule-modal .dates-grid input[type=date]{font-size:15px}
+  #panel .day-add button{padding-inline:4px}
+}
+@media(max-width:480px){
+  .site-header nav:not(.sections){gap:10px}
+  .site-header nav:not(.sections) button{font-size:14px;gap:4px}
+  .site-header nav:not(.sections) button .icon{width:16px}
+  .site-header nav:not(.sections) .primary{padding-inline:10px}
+  .day-clock{padding:10px 12px}
+  #panel .day-row:has(.travel-date) .day-stats{font-size:14px}
+  .day-row .day-stats .travel-date{letter-spacing:-.02em}
+  #panel .day-row:has(.travel-date) .day-stats{gap:3px}
+  .day-facts{font-size:15px}
+  .budget-parts{column-gap:10px}
+  .end-goal{column-gap:6px}
+  .detail .overview-buttons{gap:6px}
+  #panel .day-add button{font-size:14px}
+  #panel .day-add button .icon{width:15px}
+  .timeline li:not(:first-child){padding-top:40px}
+  .timeline li:not(:first-child):before{top:58px}
+  #panel .section-title h2{font-size:17px}
+  .filters .service-filter,.filters select{font-size:14px;min-height:39px}
+  .timeline li+li{padding-top:40px}
+  dialog.clock-modal[open]{--edge:17px;width:calc(100vw - 20px);max-width:calc(100vw - 20px);max-height:96dvh;height:96dvh;border-radius:18px}
+  .clock-modal .modal-head{padding-block:13px 9px}
+  .clock-switch{gap:7px;margin-bottom:10px}
+  #clock-scope{font-size:16px;padding:5px 8px}
+  #clock-live{font-size:15px;padding-block:10px}
+  #clock-live strong{font-size:17px}
+  .clock-scroll{padding-top:12px}
+  .clock-footer{padding-block:10px max(10px,env(safe-area-inset-bottom))}
+  .clock-footer button{white-space:nowrap;padding-inline:9px}
+  .meal-time-inputs{justify-content:space-between}
+  .meal-time-inputs>label:first-child{width:100%;justify-content:space-between}
+  .meal-time-inputs input[type=time]{width:156px}
+  .next-meal{padding-right:8px}
+  .clock-fields{gap:8px}
+  .clock-modal input[type=time]{font-size:17px}
+  .clock-place{font-size:17px}
+}
+
+@media(max-width:450px){
+  .site-header [data-action=checklist] span{display:none}
+  .site-header nav:not(.sections) [data-action=checklist]{min-width:30px}
+  .site-header nav:not(.sections) [data-action=checklist] .icon{width:19px}
+  .day-switch button{padding-inline:6px;gap:4px;font-size:13px}
+}
+@media(max-width:380px){
+  .site-header nav:not(.sections){gap:6px}
+  .day-switch button{padding-inline:5px;gap:3px}
+  .day-switch:not(.many-days) button{font-size:12px}
+  .clock-link .clock-span{font-size:17px}
+  #panel .day-row .day-name strong{font-size:17px}
+  #panel .day-row{gap:7px}
+  #panel .day-row .day-stats{gap:4px}
+  .clock-fields{grid-template-columns:1fr;gap:8px}
+  .clock-fields label{display:flex;justify-content:space-between;align-items:center}
+  .clock-modal .clock-fields input[type=time]{width:157px;margin:0}
+  .clock-modal .modal-head{padding-block:10px 7px}
+  .clock-switch{gap:4px}
+  #clock-live{font-size:14px;padding-block:8px;column-gap:6px}
+  #clock-live strong{font-size:16px}
+  .clock-footer .primary{padding-inline:6px;white-space:nowrap}
+  .clock-modal .meal-time-inputs{padding-inline:8px}
+  .timing-link{margin-inline:12px}
+}
+@media(max-width:355px){
+  .site-header .map-fold .icon{display:none}
+  .site-header .sections button{font-size:14px}
+  .day-switch button{padding-inline:4px}
+  .day-row .day-hours{column-gap:5px}
+  .day-row .clock-span{font-size:16px}
+  .day-clock .clock-link>span{gap:5px}
+  .day-clock .clock-link strong{font-size:15px}
+  .day-clock .clock-link strong .icon{display:none}
+  .timeline .stop-actions{gap:0 8px}
+  dialog.clock-modal[open]{--edge:12px}
+  .clock-switch .round{width:34px}
+  #clock-scope{padding-inline:4px}
+  .minutes-control button{width:34px}
+  .next-meal{padding-right:4px}
+}
+@media(max-height:480px) and (orientation:landscape){
+  dialog.clock-modal[open]{max-height:100dvh;border-radius:12px}
+  .clock-modal .modal-head{padding-block:4px}
+  .clock-modal .modal-head h2{font-size:18px}
+  .clock-switch{margin-bottom:5px}
+  .clock-switch .round,#clock-scope{min-height:35px;height:35px}
+  #clock-live,.clock-footer{padding-block:5px}
+  .clock-footer button{min-height:35px}
+  .clock-scroll{padding-block:9px}
+  .detail-head{position:static}
+}
+
+/* On narrower desktop maps the north shore falls below the upper-right controls. */
+@media(min-width:851px) and (max-width:1199px){
+  .street-toggle,.street-mode .street-toggle{left:calc(var(--panel) + 2 * var(--gap) + 5px);right:auto}
+  .expanded .street-toggle{left:20px}
+}
+.clock-route{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:700;line-height:1.4;margin-bottom:11px}
+.clock-scroll{overflow-anchor:none}
+
+#earlier-start{font-size:16px;color:var(--green-dark);background:#e4f4ef;min-height:40px;padding:0 14px;gap:8px;margin:8px 0 0;border-radius:10px;font-weight:650}
+#earlier-start:hover,.planned-clock:hover{background:#d8efeb}
+.planned-clock{justify-content:flex-start;align-items:center;width:100%;min-height:49px;text-align:left;font-size:15px;font-weight:650;color:var(--green-dark);background:#edf7f5;white-space:nowrap;gap:5px}
+.planned-clock>span{margin:0 auto 0 4px;font-size:16px;white-space:normal;color:#274954}
+.planned-clock>span>span{font-weight:500}
+@media(max-width:380px){
+  .planned-clock{padding-inline:9px}
+  .planned-clock>.icon:first-child{display:none}
+  .planned-clock>span{margin-left:0}
+}
+
+.meal-reminder{color:#455f6c;border-top:1px solid #dbe7e6;margin-top:9px;padding-top:6px;gap:6px;min-height:35px;font-size:var(--small);text-align:left;width:100%}
+.meal-reminder span{display:flex;align-items:center;gap:3px;margin-left:auto;font-weight:650;color:var(--green-dark);white-space:nowrap}
+.meal-reminder:hover span{text-decoration:underline;text-underline-offset:4px}
+@media(min-width:560px) and (max-width:850px) and (max-height:480px) and (orientation:landscape){
+  body:not(.folded,.expanded){--rail-width:clamp(316px,50vw,404px)}
+  body:not(.folded,.expanded) .atlas{height:100%;left:var(--rail-width)}
+  body:not(.folded,.expanded) #panel{inset:0 auto 0 0;width:var(--rail-width);border-radius:0}
+  body:not(.folded,.expanded) #panel:not(.detail){--hero:100px}
+  body:not(.folded,.expanded) .day-switch button{font-size:13px;gap:3px;padding-inline:6px}
+  body:not(.folded,.expanded) .day-switch.many-days .day-rail button{flex-basis:33.33%;padding-inline:0}
+  body:not(.folded,.expanded) .day-switch.triple-days .day-rail button{flex-basis:50%}
+  body:not(.folded,.expanded) .day-switch.many-days{width:calc(100% - 18px)}
+  body:not(.folded,.expanded) .day-rail{gap:0;flex:1}
+  body:not(.folded,.expanded) .map-controls{top:9px}
+  body:not(.folded,.expanded) .street-toggle{font-size:13px;padding-inline:8px}
+  body:not(.folded,.expanded) .clock-link .clock-span{font-size:17px}
+  .day-facts{font-size:14px;gap:4px 8px}
+  #panel .day-list{padding-inline:12px}
+  #panel .day-row img{width:60px}
+  #panel .day-row .day-name strong{font-size:17px}
+  #panel .day-row{gap:7px}
+  #panel .day-stats .icon{display:none}
+  .timing-link{margin-inline:12px}
+}
+@media(min-width:560px) and (max-width:700px) and (max-height:480px) and (orientation:landscape){
+  body:not(.folded,.expanded) .day-switch button{font-size:12px;gap:2px;padding-inline:3px}
+  body:not(.folded,.expanded) .day-switch:not(.many-days) i{display:none}
+  body:not(.folded,.expanded) .day-switch.many-days .day-rail button{flex-basis:50%}
+  body:not(.folded,.expanded) #panel .choices{padding-inline:8px;gap:5px}
+  body:not(.folded,.expanded) #panel .choices button{font-size:15px}
+  .clock-link strong .icon{display:none}
+  .day-clock{padding-inline:10px}
+  #panel .day-add button{font-size:14px;padding-inline:3px}
+  #panel .day-add .icon{display:none}
+  .section-title button .icon{width:15px}
+  .lodging:not(.folded,.expanded) .day-switch:not(.many-days) button{font-size:11px}
+}
+
+
+/* The summary can sit in a full-width panel or beside the map. */
+.hero{container-type:inline-size}
+.hero .summary{max-width:100%;flex-wrap:wrap;row-gap:4px;font-size:15px}
+@container (max-width:375px){
+  .hero .summary{font-size:14px}
+  .summary span+span:before{margin:0 3px 0 6px}
+  .summary span{gap:4px}
+  .set-duration{padding-inline:6px}
+}
+@container (max-width:330px){
+  .summary span+span:before{margin:0 2px 0 4px}
+  .summary .set-duration{padding-inline:5px;gap:3px}
+  .summary .set-duration .icon:last-child,.summary span:last-child .icon{display:none}
+  .summary.long-summary span+span .icon{display:none}
+}
+@container (max-width:292px){
+  .summary span+span .icon{display:none}
+  .summary.long-summary .set-duration .icon{display:none}
+}

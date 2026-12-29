@@ -1,4 +1,5 @@
-import {defaultDays,maxVisits,mealLabels,shiftDate,validLength} from './calendar.js'
+import {defaultDays,maxVisits,mealLabels,removeMeal,shiftDate,validLength} from './calendar.js'
+import {clockKeys,dayKeys,stopKeys,packTime,unpackTime,setTime,validClock,validTimes,timetable} from './timing.js'
 
 // Each day has intermediate visits, a destination and an optional bed for the night.
 // Keep the last sight even when the user chooses a hostel and starts there tomorrow.
@@ -356,20 +357,23 @@ function attachNearby(stops,previous,legs){
     }
   }
 }
+export function describeDay(trip,i){
+  const {via,to:base,mode,stay,meals}=trip.days[i]
+  const previous=trip.days[i-1]
+  const from=i?(previous.stay??previous.to):trip.from
+  const to=stay??base
+  const stops=[from,...via,base,...(stay?[stay]:[])]
+  const legs=stops.slice(1).map((b,j)=>leg(stops[j],b,mode))
+  if(mode==='car')attachNearby(stops,previous,legs)
+  const km=Math.round(legs.reduce((s,x)=>s+x.km,0))
+  const date=trip.date?new Date(shiftDate(trip.date,i)+'T12:00:00'):null
+  const d={from,to,base,stay,mode,stops,legs,km,date,meals:meals??{},last:i===trip.days.length-1,photo:regionalPhoto(stops),color:dayColor(i),i}
+  d.schedule=timetable(d,trip,get)
+  d.min=d.schedule.moving
+  return d
+}
 export function describe(trip){
-  return trip.days.map(({via,to:base,mode,stay,meals},i)=>{
-    const previous=trip.days[i-1]
-    const from=i?(previous.stay??previous.to):trip.from
-    const to=stay??base
-    const stops=[from,...via,base,...(stay?[stay]:[])]
-    const legs=stops.slice(1).map((b,j)=>leg(stops[j],b,mode))
-    if(mode==='car')attachNearby(stops,previous,legs)
-    const km=Math.round(legs.reduce((s,x)=>s+x.km,0))
-    const minutes=legs.reduce((s,x)=>s+x.min,0)
-    const min=minutes ? Math.max(5,Math.round(minutes/5)*5) : 0
-    const date=trip.date?new Date(shiftDate(trip.date,i)+'T12:00:00'):null
-    return {from,to,base,stay,mode,stops,legs,km,min,date,meals:meals??{},last:i===trip.days.length-1,photo:regionalPhoto(stops),color:dayColor(i),i}
-  })
+  return trip.days.map((_,i)=>describeDay(trip,i))
 }
 export function valid(t){
   const hasCity = i=>Number.isInteger(i)&&i>=0&&i<cityNames.length
@@ -377,19 +381,23 @@ export function valid(t){
   const validMeals=d=>d.meals===undefined||!!(d.meals&&typeof d.meals==='object'&&!Array.isArray(d.meals)&&
     Object.entries(d.meals).every(([id,slot])=>get(id)?.food&&d.via.includes(id)&&Number.isInteger(slot)&&slot>0&&slot<mealLabels.length))
   return t!=null && hasCity(t.start) && (t.end===-1||hasCity(t.end)) && [1,-1].includes(t.dir) &&
-    Array.isArray(t.days)&&validLength(t.days.length)&&
+    Array.isArray(t.days)&&validLength(t.days.length)&&validClock(t.clock)&&
     (t.date===''||!!shiftDate(t.date,t.days.length-1))&&
     typeof t.mode==='string' && Object.hasOwn(modes,t.mode) && t.from===cityPoint(t.start,t.mode==='rail') &&
     t.days.every((d,i)=>d && typeof d.mode==='string' && Object.hasOwn(modes,d.mode) &&
       (d.stay===undefined||(i<t.days.length-1&&get(d.stay)?.hostel)) &&
-      place(d.to)&&!get(d.to).food && Array.isArray(d.via)&& d.via.length<=maxVisits && d.via.every(place)&&validMeals(d)) &&
+      place(d.to)&&!get(d.to).food && Array.isArray(d.via)&& d.via.length<=maxVisits && d.via.every(place)&&validMeals(d)&&validTimes(d,get)) &&
     t.days.at(-1).to===cityPoint(t.end<0?t.start:t.end,t.mode==='rail')
 }
 // Append an optional hostel to the original destination field. Unchanged trips
 // keep the old format, including IDs containing Chinese characters.
 export function encode(t){
-  const visit=d=>[d.mode,d.stay?d.to+'~'+d.stay:d.to,...d.via.map(id=>d.meals?.[id]?id+':'+d.meals[id]:id)].join(',')
-  const record=[t.start,t.end,t.dir,t.mode,t.date,t.from,...t.days.map(visit)].join('|')
+  const visit=d=>[
+    packTime(d.mode,d.clock,dayKeys),
+    packTime(d.stay?d.to+'~'+d.stay:d.to,d.times?.[d.to],stopKeys),
+    ...d.via.map(id=>packTime(d.meals?.[id]?id+':'+d.meals[id]:id,d.times?.[id],stopKeys))
+  ].join(',')
+  const record=[t.start,t.end,t.dir,packTime(t.mode,t.clock,clockKeys),t.date,t.from,...t.days.map(visit)].join('|')
   const bytes=new TextEncoder().encode(record)
   let binary=''
   for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192))
@@ -404,7 +412,8 @@ export function restore(t){
     }
     if(Array.isArray(d?.via))d.via=d.via.filter(id=>{
       if(typeof id!=='string'||!/^f(?:[0-9a-z]{10}_\d{6}|[onw]\d{1,12})$/.test(id)||points.has(id))return true
-      if(d.meals&&typeof d.meals==='object')delete d.meals[id]
+      if(d.meals&&typeof d.meals==='object')removeMeal(d,id)
+      if(d.times&&typeof d.times==='object')setTime(d,id,null)
       missing++
       return false
     })
@@ -412,28 +421,36 @@ export function restore(t){
   return valid(t)?{trip:t,missing}:null
 }
 export function decode(code){
-  if(typeof code!=='string'||code.length>200000)return null
+  if(typeof code!=='string'||code.length>300000)return null
   try{
     const bin=atob(code.replaceAll('-','+').replaceAll('_','/'))
     const record=new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(bin,c=>c.charCodeAt(0)))
-    const [a,b,c,mode,date,from,...visits]=record.split('|')
-    if(!a||!b||!c)return null
+    const [a,b,c,transport,date,from,...visits]=record.split('|')
+    if(!a||!b||!c||!validLength(visits.length))return null
+    const [mode,clock]=unpackTime(transport,clockKeys)
     const days=visits.map(v=>{
-      const [mode,destination,...stops]=v.split(',')
+      const [way,arrival,...stops]=v.split(',')
+      const [mode,clock]=unpackTime(way,dayKeys)
+      const [destination,time]=unpackTime(arrival,stopKeys)
       const [to]=destination.split('~',1)
       const d={mode,to,via:[]}
+      if(clock)d.clock=clock
+      if(time)setTime(d,to,time)
       if(destination.includes('~'))d.stay=destination.slice(to.length+1)
-      for(const stop of stops){
+      for(const part of stops){
+        const [stop,when]=unpackTime(part,stopKeys)
         const slot=stop.match(/^(f\w+):([1-5])$/)
         if(slot){
           d.meals??={}
           d.meals[slot[1]]=Number(slot[2])
         }
-        d.via.push(slot?slot[1]:stop)
+        const id=slot?slot[1]:stop
+        d.via.push(id)
+        if(when)setTime(d,id,when)
       }
       return d
     })
-    return restore({start:+a,end:+b,dir:+c,mode,date,from,days})
+    return restore({start:+a,end:+b,dir:+c,mode,date,from,days,...(clock?{clock}:{})})
   }catch{return null}
 }
 export function navigation(ids,mode){

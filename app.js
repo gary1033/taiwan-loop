@@ -2,12 +2,14 @@ import {dishPicker,mealField,menuDetail,restNote} from './food-ui.js'
 import {calendarFields,scheduleFooter,bindSchedule} from './schedule.js'
 import {durationText,rangeText,mealLabels,setMeal,removeMeal,maxVisits,weeklyRest} from './calendar.js'
 import {Atlas} from './atlas.js'
-import {modes,cityNames,defaults,setup,get,plan,describe,valid,navigation,distance,decode,encode,restore} from './planner.js'
+import {modes,cityNames,defaults,setup,get,plan,describe,describeDay,valid,navigation,distance,decode,encode,restore} from './planner.js'
 import {buildIndex,search,browse,insertion,counties} from './discover.js'
 import {pageSize,explorerPanel,summary,resultList,pointInfo,guideDetail,facilityForm} from './explorer.js'
 import {esc,icon,btn,link,dateText,routeTitle,dayBadge,metric,trim} from './ui.js'
 import {nightKey,nightPanel,totals} from './nights.js'
 import {foodWeek} from './sample.js'
+import {onDate,setTime,timeText} from './timing.js'
+import {editTimes,timingLink,dayCaption,dayClock,stopClock,candidateClock,plannedClock,levelText} from './timing-ui.js'
 
 const $=id=>document.getElementById(id)
 const panel=$('panel'), modal=$('modal')
@@ -60,7 +62,7 @@ function foodSummary(day){
   const foods=day.stops.map(get).filter(p=>p.food)
   if(!foods.length)return ''
   const labels=foods.map(p=>(day.meals[p.id]?mealLabels[day.meals[p.id]]+' · ':'')+p.name)
-  const check=foods.some(p=>weeklyRest(p,day.date))?'<em class="rest-alert">留意公休</em>':''
+  const check=day.schedule.rows.some(r=>weeklyRest(get(r.id),onDate(day.date,r.begin)))?'<em class="rest-alert">留意公休</em>':''
   return `<span class="day-meals" title="${esc(labels.join('、'))}">${icon('utensils',14)}<span>${esc(labels[0])}</span>${foods.length>1?'<em>另 '+(foods.length-1)+' 間</em>':''}${check}</span>`
 }
 function overview(){
@@ -84,12 +86,14 @@ function overview(){
     <div class="date-title">${trip.date?'':'<h2>每日行程</h2>'}<button data-action="settings-date" class="date-shortcut">${icon('calendar-days',15)}${period}</button></div>
     <div>${undo?btn('undo','復原上次修改','undo-2'):''}<button class="edit-link" data-action="settings">${icon('sliders-horizontal',17)}行程設定</button></div>
   </div>
+  ${timingLink(days)}
   <div class="day-list">
-  ${days.map(d=>`<button class="day-row" data-day="${d.i}" aria-label="第 ${d.i+1} 天，${esc(get(d.from).city)}到${esc(get(d.to).city)}，查看或編輯行程">
+  ${days.map(d=>`<button class="day-row" data-day="${d.i}" aria-label="第 ${d.i+1} 天，${esc(get(d.from).city)}到${esc(get(d.to).city)}，${timeText(d.schedule.start)} 出發，約 ${timeText(d.schedule.finish)} 結束，${levelText(d.schedule)}，查看或編輯行程">
       <img alt="" src="assets/${d.photo}.jpg">
       <span class="day-copy">
         <span class="day-name">${dayBadge(d)} <strong>${routeTitle(d)}</strong></span>
-        <span class="day-stats">${d.date?'<span class="travel-date">'+dateText(d.date)+'</span><i></i>':''}<span>${icon(modes[d.mode].icon,16)}${d.km} km</span><i></i><span>${icon('clock-3',15)}${duration(d.min)}</span></span>
+        ${dayCaption(d)}
+        <span class="day-stats">${d.date?'<span class="travel-date">'+dateText(d.date)+'</span><i></i>':''}<span>${icon(modes[d.mode].icon,16)}${d.km} km</span><i></i><span>${d.min?'移動 ':''}${duration(d.min)}</span></span>
         ${foodSummary(d)}
         ${d.stay?`<span class="stay-name">${icon('bed-double',14)}${esc(trim(get(d.stay).name,13))}</span>`:''}
       </span>
@@ -118,7 +122,8 @@ function detail(){
       <div>${undo?btn('undo','復原上次修改','undo-2'):''}<button class="edit-link" data-action="edit">${icon(editing?'check':'pencil-line',16)}${editing?'完成編輯':'編輯行程'}</button></div>
     </div>
     <div class="day-heading">${dayBadge(d)}<h2>${routeTitle(d)}</h2><small>${dateText(d.date)}</small></div>
-    <div class="day-facts">${chip('day-mode',mode.icon,mode.label)}<span>約 ${d.km} km</span><span>${icon('clock-3',15)}${duration(d.min)}</span></div>
+    <div class="day-facts">${chip('day-mode',mode.icon,mode.label)}<span>約 ${d.km} km</span><span>${d.schedule.total?'共 ':''}${duration(d.schedule.total)}</span></div>
+    ${dayClock(d,days[active-1])}
     ${editing?'<div class="editing-hint">用上下箭頭調整順序，或把景點和美食移到其他天。</div>':''}
     <ol class="timeline" style="--accent:${d.color}">
     ${d.stops.map((id,j)=>{
@@ -131,7 +136,8 @@ function detail(){
       </div>`:''
       return `<li data-index="${j}"><b>${j+1}</b><div>
         <button class="spot" data-action="point"><strong>${esc(p.name)}</strong>${label?'<small>'+label+'</small>':''}</button>
-        ${p.food?`<div class="planned-food">${mealField(id,d.meals[id],true)}<span>${p.dishes.map(esc).join('、')}</span></div>${restNote(p,d.date)}`:''}
+        ${stopClock(d,j)}
+        ${p.food?`<div class="planned-food">${mealField(id,d.meals[id],true)}<span>${p.dishes.map(esc).join('、')}</span></div>${restNote(p,onDate(d.date,d.schedule.rows[j].begin))}`:''}
         ${!editing&&p.note?'<p>'+esc(p.note)+'</p>':''}
         ${p.hostel?`<p>${esc(p.area+p.street)}</p>`:''}
         ${tools}
@@ -150,7 +156,7 @@ function detail(){
       ${!d.last?`<button class="edit-all add" data-action="stays">${icon('bed-double',16)}${d.stay?'更換青旅':'挑選青旅'}</button>`:''}</div>
     ${d.stay?'<p class="mode-note">已排入住宿，請另向業者確認訂房。</p>':''}
     <div class="nav-links">${navLinks.join('')}</div>
-    <p class="mode-note">${mode.hint} 移動時間不含停留。${link(d.mode==='rail'?trainURL:roadURL,d.mode==='rail'?'查詢台鐵班次':'查詢即時路況')}</p>
+    <p class="mode-note">${mode.hint} 抵達時刻已計入自訂停留、用餐和等候，請另留塞車、停車與排隊時間。${link(d.mode==='rail'?trainURL:roadURL,d.mode==='rail'?'查詢台鐵班次':'查詢即時路況')}</p>
     <div class="pager"><button data-day="${active-1}" ${!active?'disabled':''}>${icon('chevron-left')}前一天</button>
     <button data-day="${active+1}" ${d.last?'disabled':''}>下一天${icon('chevron-right')}</button></div>`
 }
@@ -158,7 +164,8 @@ function drawDays(night){
   const box=$('days')
   const entries=night?days.slice(0,-1):days
   const name=d=>night?'第 '+(d.i+1)+' 晚':'Day '+(d.i+1)
-  const long=entries.length>5
+  // Night labels also need room for a checkmark when a hostel is selected.
+  const long=entries.length>5||(night&&entries.length>=4)
   const buttons=entries.map(d=>`<button style="--accent:${d.color}" data-day="${d.i}" aria-pressed="${active===d.i}" title="${name(d)} ${dateText(d.date)} ${esc(get(d.to).name)}">${night&&d.stay?icon('check',13):'<i></i>'}${name(d)}</button>`).join('')
   const all=`<button data-day="-1" aria-pressed="${active===-1}">${icon('map',16)}全程</button>`
   box.classList.toggle('many-days',long)
@@ -264,13 +271,42 @@ function present(d,id){
 function showPoint(i,id){
   const p=get(id),day=days[i]
   if(!p||!day)return
-  const info=pointInfo(p,day,directory.byId.get(id),favorites,view,isFull(i),present(day,id))
+  const listed=present(day,id)
+  const adding=view&&!listed&&(p.hostel||!isFull(i))
+  function preview(slot=0){
+    const value={...trip,days:trip.days.slice()}
+    const target=value.days[i]=copyTrip(trip.days[i])
+    let j
+    if(p.hostel){
+      target.stay=id
+      j=target.via.length+2
+    }else{
+      const {index}=insertion(day,id,slot)
+      target.via.splice(index,0,id)
+      j=index+1
+    }
+    const projected=describeDay(value,i)
+    return {html:candidateClock(projected,j),date:onDate(day.date,projected.schedule.rows[j].begin)}
+  }
+  const projected=adding?preview():null
+  const row=day.schedule.rows.find(r=>r.id===id)
+  const date=projected?.date??onDate(day.date,row?.begin)
+  const info=pointInfo(p,{...day,date},directory.byId.get(id),favorites,view,isFull(i),listed)
   popup(esc(p.name),info,'place-modal')
+  if(projected)modal.querySelector('.point-area')?.insertAdjacentHTML('afterend','<div id="extra-time">'+projected.html+'</div>')
+  else if(row)modal.querySelector('.point-area')?.insertAdjacentHTML('afterend',plannedClock(day,row))
   if(p.guide)guideDetail(p,$('guide-detail'))
-  if(p.food&&$('menu-detail'))menuDetail(p,$('menu-detail'),day.date)
+  if(p.food&&$('menu-detail'))menuDetail(p,$('menu-detail'),date)
   if(p.food&&$('meal-slot'))$('meal-slot').onchange=e=>{
     const {after}=insertion(day,id,+e.target.value)
     modal.querySelector('.insert-hint').textContent='預計排在'+get(after).name+'之後，可再調整。'
+    if($('extra-time')){
+      const result=preview(+e.target.value)
+      $('extra-time').innerHTML=result.html
+      modal.querySelector('.rest-day')?.remove()
+      modal.querySelector('.food-feature')?.insertAdjacentHTML('afterend',restNote(p,result.date))
+      if($('menu-detail'))menuDetail(p,$('menu-detail'),result.date)
+    }
   }
 }
 function chooseCity(name,lat,lon){
@@ -441,6 +477,7 @@ function changeArrival(){
     const id=e.target.closest('[data-place]')?.dataset.place
     if(!id)return
     const t=copyTrip(trip)
+    setTime(t.days[active],t.days[active].to,null)
     t.days[active].to=id
     modal.close()
     commit(t,current.stay?'已更新抵達點，保留原住宿':'已更新抵達點和隔天出發點')
@@ -455,6 +492,11 @@ function movePoint(index){
     const t=copyTrip(trip),i=+target.dataset.dest
     const [id]=t.days[active].via.splice(index,1)
     const slot=t.days[active].meals?.[id]??0
+    const time=t.days[active].times?.[id]
+    if(time){
+      setTime(t.days[active],id,null)
+      setTime(t.days[i],id,time)
+    }
     removeMeal(t.days[active],id)
     t.days[i].via.splice(insertion(days[i],id,slot).index,0,id)
     if(slot)setMeal(t.days[i],id,slot)
@@ -515,7 +557,7 @@ function checklist(){
 }
 function share(){
   const url=location.origin+location.pathname+'#trip='+encode(trip)
-  popup('分享行程',`<p>連結包含天數、日期、交通方式、景點、美食及選好的住宿。收藏、行前清單、費用和訂房註記只存在這個瀏覽器。之後的修改不會同步。</p>
+  popup('分享行程',`<p>連結包含天數、日期、交通方式、景點、美食、各站時間和選好的住宿。收藏、行前清單、費用和訂房註記只存在這個瀏覽器。之後的修改不會同步。</p>
     <input id="share-url" aria-label="行程連結" readonly value="${esc(url)}">
     <button id="copy" class="primary wide-action">${icon('copy')}複製行程連結</button>
     ${navigator.share?'<button id="send" class="sub-action">分享給旅伴</button>':''}
@@ -539,6 +581,13 @@ function handle(action,el){
   const i=when==null?active:+when
   switch(action){
     case 'original':location.hash='';break
+    case 'time':
+      editTimes({trip,days,popup,scope:i,focus:el.dataset.focus,apply:value=>{
+        modal.close()
+        if(encode(value)===encode(trip))return
+        commit(value,'已更新行程時間',false)
+      }})
+      break
     case 'save-copy':
       popup('存為我的行程',`<p>要把這份 ${durationText(days.length)}的行程存到目前瀏覽器嗎？這會取代原有行程，可立即復原。收藏和個人訂房紀錄會保留。</p>
         <button class="primary wide-action" data-action="confirm-copy">確認儲存</button>
@@ -570,7 +619,10 @@ function handle(action,el){
       const t=copyTrip(trip)
       const list=t.days[active].via
       const [id]=list.splice(index-1,1)
-      if(action==='remove')removeMeal(t.days[active],id)
+      if(action==='remove'){
+        removeMeal(t.days[active],id)
+        setTime(t.days[active],id,null)
+      }
       else list.splice(index-1+(action==='up'?-1:1),0,id)
       commit(t,action==='remove'?'已移除'+get(id).name:'')
       break
@@ -619,6 +671,16 @@ function handle(action,el){
     case 'plus':atlas.zoom(1);break
     case 'minus':atlas.zoom(-1);break
     case 'fit':atlas.fit();break
+    case 'fold':{
+      contract()
+      const folded=document.body.classList.toggle('folded')
+      const label=folded?'顯示地圖':'收起地圖'
+      el.querySelector('span').textContent=label
+      el.setAttribute('aria-label',label)
+      el.setAttribute('aria-pressed',folded)
+      atlas.resize()
+      break
+    }
     case 'streets':atlas.toggleStreets();break
     case 'expand':{
       const full=document.body.classList.toggle('expanded')
@@ -629,7 +691,7 @@ function handle(action,el){
     }
     case 'sources':
       popup('圖資與行程說明',`<div class="credits">
-      <p>汽車範例依 OSRM 道路資料估算。虛線表示站點間示意或鐵路站序，無法判斷即時管制、道路通行權或車班。公里數與移動時間僅供分配天數。</p>
+      <p>汽車範例依 OSRM 道路資料估算。虛線表示站點間示意或鐵路站序，無法判斷即時管制、道路通行權或車班。逐站時間加總移動、停留、用餐及等候，請另外預留塞車、候車、停車及排隊時間。</p>
       <p>地形採 ${link('https://github.com/tilezen/joerd/blob/master/docs/attribution.md','Mapzen Terrain Tiles')}（USGS、NOAA）。公路、街區概圖、補充景點和美食座標採 ${link('https://www.openstreetmap.org/copyright','© OpenStreetMap contributors')}，ODbL。由 ${link('https://download.geofabrik.de/asia/taiwan.html','Geofabrik')} 台灣資料簡化，公路範例採 OSRM。</p>
       <p>2026 年交通部觀光署${link('https://data.gov.tw/dataset/7777','景點資料庫')}、${link('https://data.gov.tw/dataset/7780','旅館民宿中文資料')}和${link('https://data.gov.tw/dataset/73280','英文資料')}、國營臺灣鐵路股份有限公司${link('https://data.gov.tw/dataset/33425','台鐵車站基本資料集')}，依${link('https://data.gov.tw/license','政府資料開放授權條款第 1 版')}篩選整理。</p>
       <p>2026 年 12 月整理台灣本島 ${directory.records.sights.length.toLocaleString('en-US')} 個景點與車站、${directory.records.stays.length} 間旅宿候選。部分旅宿座標另核對${link('https://data.taipei/dataset/detail?id=b7c8e724-1e98-45ee-a0bd-f3840623ed97','臺北市門牌資料')}及${link('https://newtaipei.travel/zh-tw/accommodation/detail/302717','新北市觀光旅遊網')}。</p>
