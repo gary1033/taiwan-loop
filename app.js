@@ -5,7 +5,7 @@ import {Atlas} from './atlas.js'
 import {modes,cityNames,defaults,setup,get,plan,describe,describeDay,valid,navigation,distance,decode,encode,restore,resizeManual} from './planner.js'
 import {buildIndex,search,browse,insertion,counties} from './discover.js'
 import {pageSize,explorerPanel,summary,resultList,pointInfo,guideDetail,facilityForm} from './explorer.js'
-import {esc,icon,btn,link,dateText,routeTitle,dayBadge,metric,trim} from './ui.js'
+import {esc,icon,btn,link,dateText,routeTitle,dayBadge,metric,routeDistance,trim} from './ui.js'
 import {nightKey,nightPanel,totals} from './nights.js'
 import {quoteTotal,rooms} from './party.js'
 import {editParty} from './party-ui.js'
@@ -94,7 +94,7 @@ function overview(){
   const period=rangeText(trip.date,days.length)
   panel.innerHTML=`<section class="hero">
     <h1 title="${esc(title)}">${esc(title)}</h1>
-    <div class="summary${days.length>=100?' long-summary':''}"><span><button class="set-duration" data-action="settings-duration" aria-label="更改旅行天數和日期">${icon('calendar-days',16)}${durationText(days.length)}${icon('chevron-down',13)}</button></span><span>${icon('route',16)}約 ${total.toLocaleString()} km</span><span>${icon('map-pin',16)}${count} 站</span></div>
+    <div class="summary${days.length>=100?' long-summary':''}"><span><button class="set-duration" data-action="settings-duration" aria-label="更改旅行天數和日期">${icon('calendar-days',16)}${durationText(days.length)}${icon('chevron-down',13)}</button></span><span>${icon('route',16)}${routeDistance(total,true)}</span><span>${icon('map-pin',16)}${count} 站</span></div>
   </section>
   <div class="choices">
     ${chip('settings-start','map-pin',trip.start<0?'出發地':cityNames[trip.start]+'出發')}
@@ -123,7 +123,7 @@ function overview(){
       <span class="day-copy">
         <span class="day-name">${dayBadge(d)} <strong>${routeTitle(d)}</strong></span>
         ${dayCaption(d)}
-        <span class="day-stats">${d.date?'<span class="travel-date">'+dateText(d.date)+'</span><i></i>':''}<span>${icon(modes[d.mode].icon,16)}${d.km} km</span><i></i><span>${d.min?'移動 ':''}${duration(d.min)}</span></span>
+        <span class="day-stats">${d.date?'<span class="travel-date">'+dateText(d.date)+'</span><i></i>':''}<span>${icon(modes[d.mode].icon,16)}${routeDistance(d.km)}</span><i></i><span>${d.min?'移動 ':''}${duration(d.min)}</span></span>
         ${foodSummary(d)}
         ${d.stay?`<span class="stay-name">${icon('bed-double',14)}${esc(trim(get(d.stay).name,13))}</span>`:''}
       </span>
@@ -160,7 +160,7 @@ function detail(){
       <div>${undo?btn('undo','復原上次修改','undo-2'):''}<button class="edit-link" data-action="edit">${icon(editing?'check':'pencil-line',16)}${editing?'完成編輯':'編輯行程'}</button></div>
     </div>
     <div class="day-heading">${dayBadge(d)}<h2>${routeTitle(d)}</h2><small>${dateText(d.date)}</small></div>
-    <div class="day-facts">${chip('day-mode',mode.icon,mode.label)}<span>約 ${d.km} km</span><span>${d.schedule.total?'共 ':''}${duration(d.schedule.total)}</span></div>
+    <div class="day-facts">${chip('day-mode',mode.icon,mode.label)}<span>${routeDistance(d.km,true)}</span><span>${d.schedule.total?'共 ':''}${duration(d.schedule.total)}</span></div>
     ${d.stops.length?dayClock(d,days[active-1]):'<p class="empty-hint">還沒有地點，從下方加入第一站。</p>'}
     ${editing?'<div class="editing-hint">用上下箭頭調整順序，或把景點和美食移到其他天。</div>':''}
     <ol class="timeline" style="--accent:${d.color}">

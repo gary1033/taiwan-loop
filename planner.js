@@ -395,7 +395,8 @@ export function describeDay(trip,i){
   const from=stops[0],to=stops.at(-1),base=destination||via.at(-1)||origin
   const legs=stops.slice(1).map((b,j)=>leg(stops[j],b,mode))
   if(mode==='car')attachNearby(stops,previous,legs)
-  const km=Math.round(legs.reduce((s,x)=>s+x.km,0))
+  // Keep short hops in the trip total. Round only when formatting a label.
+  const km=legs.reduce((s,x)=>s+x.km,0)
   const date=trip.date?new Date(shiftDate(trip.date,i)+'T12:00:00'):null
   const d={from,to,base,stay,mode,stops,legs,km,date,meals:meals??{},last:i===trip.days.length-1,photo:stops.length?regionalPhoto(stops):dayPhotos[0],color:dayColor(i),i,
     manual:!!trip.manual,offset:origin?1:0,visits:via.length}

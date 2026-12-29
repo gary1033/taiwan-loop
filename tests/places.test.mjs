@@ -5,6 +5,8 @@ import {setup,points,blankTrip,describe,get,encode,decode} from '../planner.js'
 import {buildIndex,search,counties,types} from '../discover.js'
 import {readRoute} from '../merge.js'
 import {memoryStore} from './local-db.mjs'
+import {bookData} from '../book.js'
+import {routeDistance} from '../ui.js'
 
 const asset=name=>JSON.parse(readFileSync(new URL('../assets/'+name+'.json',import.meta.url),'utf8'))
 const more=asset('places-osm')
@@ -16,6 +18,22 @@ setup(...args,more)
 const index=buildIndex()
 const day=describe(blankTrip())[0]
 const find=(type,options)=>search(index,day,{type,scope:'all',...options}).map(hit=>hit.row.p)
+
+test('相鄰的景點與美食用公尺顯示，跨日及 PDF 先加總再取整',()=>{
+  const trip=blankTrip()
+  trip.days[0].via=['fo1008','xw1049513661']
+  const days=describe(trip)
+  assert.equal(routeDistance(days[0].km,true),'約 140 m')
+  const pdf=bookData(trip,days,'')
+  assert.equal(pdf.distance,'約 140 m')
+  assert.equal(pdf.days[0].distance,'140 m')
+  assert.equal(pdf.days[0].estimate,'約 140 m')
+  assert.equal(routeDistance(0,true),'0 km')
+  assert.equal(routeDistance(.012,true),'不足 50 m')
+  assert.equal(routeDistance(1040.8,true),'約 1,041 km')
+  trip.days.push({...trip.days[0]})
+  assert.equal(bookData(trip,describe(trip),'').distance,'約 290 m')
+})
 
 test('補充點位不覆寫既有 ID，能查到來源、行政區與分類',()=>{
   for(const id of before)assert.ok(get(id),id)

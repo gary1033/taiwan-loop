@@ -96,7 +96,7 @@ function drawCover(page,model,map,t,bold){
   text(model.title,51,109,29)
   text(model.date,53,153,14,muted)
   text(model.duration,53,184,Math.min(19,110/t.width(model.duration,1)),green)
-  text('約 '+model.distance+' km',174,188,14,ink)
+  text(model.distance,174,188,14,ink)
   line(53,218,273,218,'#bdd9d5',.9)
   const origin=model.from&&model.from===model.to?model.from+'出發':route(model)
   const path=origin+'   /   '+model.direction+'   /   '+model.mode+'   /   '+model.people+' 人'
@@ -136,7 +136,7 @@ function drawIndex(page,part,first,links,model,t,bold){
     const span=d.start+' - '+d.finish
     text(span,cols[3],mid-6,Math.min(11.4,113/t.width(span,1)),ink)
     text(d.mode,cols[4],mid-11.5,10.5,ink)
-    text(d.km+' km',cols[4],mid+1,9.7,muted)
+    text(d.distance,cols[4],mid+1,9.7,muted)
     const [fg,bg]=palette[d.level]
     pill(480,mid-10,61,20,bg)
     center(d.pace,510.5,mid-5.4,10.5,fg)
@@ -228,7 +228,7 @@ function partition(days,t){
 function drawDay(page,part,t,bold){
   const {d,j,n,rows,note,firstY,extra}=part
   const {header,box,text,right,line,center,circle,pill,link}=t.pageTools(page)
-  const heading=[d.date,d.mode,'約 '+d.km+' km',d.need?'需 '+d.need:'',n>1?'第 '+(j+1)+' / '+n+' 頁':''].filter(Boolean).join('  /  ')
+  const heading=[d.date,d.mode,d.estimate,d.need?'需 '+d.need:'',n>1?'第 '+(j+1)+' / '+n+' 頁':''].filter(Boolean).join('  /  ')
   header(heading)
   box(L,74,5,32,d.color)
   text('DAY '+number(d.number),L+14,78,20,green,bold)

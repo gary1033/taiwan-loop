@@ -3,7 +3,7 @@ import {terrainBounds} from './atlas.js'
 import {rangeText,durationText,mealLabels,weeklyRest} from './calendar.js'
 import {timeText,onDate,period} from './timing.js'
 import {levelText} from './timing-ui.js'
-import {dateText} from './ui.js'
+import {dateText,routeDistance} from './ui.js'
 import {backupText} from './trip-files.js'
 
 // Draw the same local terrain and geographic route at print resolution.
@@ -118,7 +118,8 @@ function bookDay(d,previous){
   if(!s.meals&&s.total>=240)notes.push('未計用餐時間')
   if(!d.last&&!d.stay)notes.push('尚未選住宿')
   return {
-    number:d.i+1,color:d.color,date:dateText(d.date),from:get(d.from)?.city||'',to:get(d.to)?.city||'',km:d.km,
+    number:d.i+1,color:d.color,date:dateText(d.date),from:get(d.from)?.city||'',to:get(d.to)?.city||'',
+    distance:routeDistance(d.km),estimate:routeDistance(d.km,true),
     need:d.last?'':d.group.summary,
     mode:modes[d.mode].label,start:timeText(s.start),finish:timeText(s.finish),end:timeText(s.end),
     pace:levelText(s),level:s.level,total:period(s.total),parts:parts.map(([label,n])=>label+' '+period(n)),
@@ -132,7 +133,7 @@ export function bookData(trip,days,base){
     from:get(days.find(d=>d.from)?.from)?.city||'',to:get(days.findLast(d=>d.to)?.to)?.city||'',direction:trip.manual?'自由行':trip.dir===1?'順時針':'逆時針',
     mode:days.every(d=>d.mode===trip.mode)?modes[trip.mode].label:'混合交通',
     date:trip.date?rangeText(trip.date,days.length):'未指定日期',
-    duration:durationText(days.length),distance:days.reduce((n,d)=>n+d.km,0).toLocaleString('en-US'),
+    duration:durationText(days.length),distance:routeDistance(days.reduce((n,d)=>n+d.km,0),true),
     stops:new Set(days.flatMap(d=>d.stops)).size,
     foods:days.reduce((n,d)=>n+d.stops.filter(id=>get(id).food).length,0),
     stays:days.filter(d=>d.stay).length,issues:days.filter(d=>d.schedule.level!=='ok').length,

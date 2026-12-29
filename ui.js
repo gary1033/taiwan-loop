@@ -9,4 +9,10 @@ export const routeTitle=d=>!d.stops.length?'尚未安排':d.stops.length===1?esc
   `${esc(get(d.from).city)} ${icon('arrow-right',17)} ${esc(get(d.to).city)}`
 export const dayBadge=d=>`<b class="day-badge" style="--accent:${d.color}">DAY ${d.i+1}</b>`
 export const metric=km=>km<.05?'不足 50 m':km<1?Math.round(km*100)*10+' m':(km>10?Math.round(km):km.toFixed(1))+' km'
+export function routeDistance(km,estimate=false){
+  if(!km)return '0 km'
+  if(km<.05)return metric(km)
+  const label=km<1?metric(km):Math.round(km).toLocaleString('en-US')+' km'
+  return estimate?'約 '+label:label
+}
 export const trim=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s
